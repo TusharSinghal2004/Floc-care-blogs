@@ -7,6 +7,7 @@ import { ArrowLeft, ArrowRight } from "lucide-react";
 import { deriveBrandPalette } from "@/lib/color";
 import { USE_CASE_PRESETS } from "@/lib/presets";
 import { WizardStepNav } from "@/components/WizardStepNav";
+import { startRouteLoader } from "@/components/RouteLoader";
 import {
   getDefaultDraft,
   loadWizardDraft,
@@ -74,6 +75,7 @@ export function StepSettingsClient({
   const handleNext = (e: React.FormEvent) => {
     e.preventDefault();
     saveWizardDraft(draft);
+    startRouteLoader();
     router.push("/create/topics");
   };
 

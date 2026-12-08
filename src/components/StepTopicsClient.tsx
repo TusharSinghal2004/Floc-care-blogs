@@ -8,6 +8,7 @@ import { deriveBrandPalette, isValidHex } from "@/lib/color";
 import { USE_CASE_PRESETS } from "@/lib/presets";
 import { generateMonogramLogoDataUri } from "@/lib/markdown";
 import { WizardStepNav } from "@/components/WizardStepNav";
+import { startRouteLoader } from "@/components/RouteLoader";
 import {
   getDefaultDraft,
   loadWizardDraft,
@@ -133,6 +134,7 @@ export function StepTopicsClient() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to create portal");
       upsertSessionSite(data.site);
+      startRouteLoader();
       router.push(`/dashboard/${data.site.id}?autostart=1`);
     } catch (err) {
       setErrorMsg(

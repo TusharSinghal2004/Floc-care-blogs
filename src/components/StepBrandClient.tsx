@@ -7,6 +7,7 @@ import { deriveBrandPalette, isValidHex } from "@/lib/color";
 import { BRAND_SAMPLES } from "@/lib/presets";
 import { generateMonogramLogoDataUri } from "@/lib/markdown";
 import { WizardStepNav } from "@/components/WizardStepNav";
+import { startRouteLoader } from "@/components/RouteLoader";
 import {
   getBlankDraft,
   getDefaultDraft,
@@ -126,6 +127,7 @@ export function StepBrandClient() {
       brandColor: palette.hex,
       logoUrl: effectiveLogo,
     });
+    startRouteLoader();
     router.push("/create/settings");
   };
 
