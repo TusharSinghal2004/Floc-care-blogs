@@ -1,30 +1,42 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertCircle, Check, ExternalLink, Loader2 } from "lucide-react";
 import { PortalSubNav } from "@/components/PortalSubNav";
 import { countWords } from "@/lib/markdown";
-import type { PostRecord, SiteRecord } from "@/lib/types";
+import {
+  getSessionSiteById,
+  updateSessionSitePost,
+  upsertSessionSite,
+} from "@/lib/client-session-store";
+import type { PostRecord, SiteWithPosts } from "@/lib/types";
 
 interface PostEditorClientProps {
-  site: SiteRecord;
-  initialPost: PostRecord;
+  siteId: string;
+  postId: string;
+  initialSite: SiteWithPosts | null;
+  initialPost: PostRecord | null;
 }
 
 export function PostEditorClient({
-  site,
+  siteId,
+  postId,
+  initialSite,
   initialPost,
 }: PostEditorClientProps) {
   const router = useRouter();
-  const [post, setPost] = useState<PostRecord>(initialPost);
-  const [title, setTitle] = useState(initialPost.title);
+  const [site, setSite] = useState<SiteWithPosts | null>(initialSite);
+  const [post, setPost] = useState<PostRecord | null>(initialPost);
+  const [resolved, setResolved] = useState(Boolean(initialSite && initialPost));
+
+  const [title, setTitle] = useState(initialPost?.title ?? "");
   const [metaDescription, setMetaDescription] = useState(
-    initialPost.metaDescription
+    initialPost?.metaDescription ?? ""
   );
   const [contentMarkdown, setContentMarkdown] = useState(
-    initialPost.contentMarkdown
+    initialPost?.contentMarkdown ?? ""
   );
   const [customInstructions, setCustomInstructions] = useState("");
 
@@ -32,6 +44,48 @@ export function PostEditorClient({
   const [regenerating, setRegenerating] = useState(false);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (initialSite && initialPost) {
+      upsertSessionSite(initialSite);
+      setSite(initialSite);
+      setPost(initialPost);
+      setResolved(true);
+      return;
+    }
+
+    const fromSession = getSessionSiteById(siteId);
+    const foundPost =
+      fromSession?.posts.find((p) => p.id === postId) ?? null;
+    if (fromSession && foundPost) {
+      setSite(fromSession);
+      setPost(foundPost);
+      setTitle(foundPost.title);
+      setMetaDescription(foundPost.metaDescription);
+      setContentMarkdown(foundPost.contentMarkdown);
+    }
+    setResolved(true);
+  }, [initialPost, initialSite, postId, siteId]);
+
+  if (!resolved) {
+    return <div className="w-full px-6 py-10 sm:px-10 lg:px-14" />;
+  }
+
+  if (!site || !post) {
+    return (
+      <div className="flex min-h-[70vh] flex-col items-center justify-center px-6 text-center">
+        <h1 className="text-xl font-semibold text-slate-900">
+          Article not found in current session
+        </h1>
+        <Link
+          href="/"
+          className="mt-4 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white"
+        >
+          Create Portal
+        </Link>
+      </div>
+    );
+  }
 
   const liveWordCount = countWords(contentMarkdown);
 
@@ -46,9 +100,28 @@ export function PostEditorClient({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ title, metaDescription, contentMarkdown }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to save article");
-      if (data.post) setPost(data.post);
+
+      if (res.ok) {
+        const data = await res.json();
+        if (data.post) {
+          setPost(data.post);
+          updateSessionSitePost(site.id, post.id, data.post);
+        }
+      } else if (res.status === 404) {
+        const updatedSite = updateSessionSitePost(site.id, post.id, {
+          title,
+          metaDescription,
+          contentMarkdown,
+        });
+        const updatedPost =
+          updatedSite?.posts.find((p) => p.id === post.id) ?? null;
+        if (updatedSite) setSite(updatedSite);
+        if (updatedPost) setPost(updatedPost);
+      } else {
+        const data = await res.json();
+        throw new Error(data.error || "Failed to save article");
+      }
+
       setSavedNotice("Article saved and published.");
       router.refresh();
     } catch (err) {
@@ -63,10 +136,15 @@ export function PostEditorClient({
     setErrorMsg(null);
     setSavedNotice(null);
     try {
+      const { posts: _posts, ...siteRecord } = site;
       const res = await fetch(`/api/posts/${post.id}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ customInstructions }),
+        body: JSON.stringify({
+          customInstructions,
+          site: siteRecord,
+          post,
+        }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Regeneration failed");
@@ -75,6 +153,8 @@ export function PostEditorClient({
         setTitle(data.post.title);
         setMetaDescription(data.post.metaDescription);
         setContentMarkdown(data.post.contentMarkdown);
+        const updatedSite = updateSessionSitePost(site.id, post.id, data.post);
+        if (updatedSite) setSite(updatedSite);
       }
       setSavedNotice("Article regenerated.");
       router.refresh();
@@ -90,7 +170,6 @@ export function PostEditorClient({
       <PortalSubNav site={site} active="editor" />
 
       <div className="grid gap-6 lg:grid-cols-12">
-        {/* Main Markdown Editor */}
         <form
           onSubmit={handleSave}
           className="space-y-4 rounded-xl border border-slate-200 bg-white p-6 lg:col-span-8"
@@ -189,7 +268,6 @@ export function PostEditorClient({
           </div>
         </form>
 
-        {/* Regenerate Sidebar */}
         <aside className="space-y-4 lg:col-span-4">
           <div className="rounded-xl border border-slate-200 bg-white p-5">
             <h3 className="text-sm font-semibold text-slate-900">

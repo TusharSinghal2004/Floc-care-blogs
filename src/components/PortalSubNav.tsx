@@ -1,10 +1,13 @@
+"use client";
+
 import Link from "next/link";
 import { ArrowLeft, Download, ExternalLink } from "lucide-react";
 import { deriveBrandPalette } from "@/lib/color";
-import type { SiteRecord } from "@/lib/types";
+import { downloadSiteZip } from "@/lib/client-session-store";
+import type { SiteWithPosts } from "@/lib/types";
 
 interface PortalSubNavProps {
-  site: SiteRecord;
+  site: SiteWithPosts;
   active: "pages" | "brand" | "editor";
 }
 
@@ -69,13 +72,14 @@ export function PortalSubNav({ site, active }: PortalSubNavProps) {
             Brand Settings
           </Link>
 
-          <a
-            href={`/api/sites/${site.id}/export`}
+          <button
+            type="button"
+            onClick={() => downloadSiteZip(site.id, site.slug, site)}
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
           >
             <Download className="h-3.5 w-3.5" />
             Export ZIP
-          </a>
+          </button>
 
           <Link
             href={`/s/${site.slug}`}

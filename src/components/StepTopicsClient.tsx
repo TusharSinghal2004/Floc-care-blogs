@@ -14,6 +14,7 @@ import {
   saveWizardDraft,
   type WizardDraft,
 } from "@/lib/wizard-draft";
+import { upsertSessionSite } from "@/lib/client-session-store";
 
 export function StepTopicsClient() {
   const router = useRouter();
@@ -131,6 +132,7 @@ export function StepTopicsClient() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to create portal");
+      upsertSessionSite(data.site);
       router.push(`/dashboard/${data.site.id}?autostart=1`);
     } catch (err) {
       setErrorMsg(

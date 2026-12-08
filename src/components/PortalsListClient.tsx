@@ -1,10 +1,16 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { Download, ExternalLink, Loader2, Plus, Trash2 } from "lucide-react";
 import { deriveBrandPalette } from "@/lib/color";
 import { USE_CASE_PRESETS } from "@/lib/presets";
+import {
+  deleteSessionSite,
+  downloadSiteZip,
+  getSessionSiteById,
+  getSessionSites,
+} from "@/lib/client-session-store";
 import type { SiteSummary } from "@/lib/db";
 
 export function PortalsListClient({
@@ -15,13 +21,31 @@ export function PortalsListClient({
   const [sites, setSites] = useState<SiteSummary[]>(initialSites);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
+  useEffect(() => {
+    const sessionSites = getSessionSites();
+    if (sessionSites.length === 0) return;
+
+    const merged = new Map<string, SiteSummary>();
+    for (const s of initialSites) merged.set(s.id, s);
+    for (const s of sessionSites) {
+      const existing = merged.get(s.id);
+      if (!existing || s.completedCount > existing.completedCount) {
+        merged.set(s.id, s);
+      }
+    }
+    setSites(
+      Array.from(merged.values()).sort((a, b) =>
+        b.createdAt.localeCompare(a.createdAt)
+      )
+    );
+  }, [initialSites]);
+
   const handleDelete = async (siteId: string) => {
     setDeletingId(siteId);
     try {
-      const res = await fetch(`/api/sites/${siteId}`, { method: "DELETE" });
-      if (res.ok) {
-        setSites((prev) => prev.filter((s) => s.id !== siteId));
-      }
+      await fetch(`/api/sites/${siteId}`, { method: "DELETE" });
+      deleteSessionSite(siteId);
+      setSites((prev) => prev.filter((s) => s.id !== siteId));
     } finally {
       setDeletingId(null);
     }
@@ -125,7 +149,7 @@ export function PortalsListClient({
                     href={`/s/${site.slug}`}
                     className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium transition hover:opacity-90"
                     style={{
-                      backgroundColor: palette.hex,
+                      backgroundColor: sitePaletteColor(palette.hex),
                       color: palette.contrastText,
                     }}
                   >
@@ -144,13 +168,20 @@ export function PortalsListClient({
                   >
                     Brand
                   </Link>
-                  <a
-                    href={`/api/sites/${site.id}/export`}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      downloadSiteZip(
+                        site.id,
+                        site.slug,
+                        getSessionSiteById(site.id)
+                      )
+                    }
                     title="Export static ZIP"
                     className="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white p-2 text-slate-600 hover:bg-slate-50"
                   >
                     <Download className="h-3.5 w-3.5" />
-                  </a>
+                  </button>
                 </div>
               </div>
             );
@@ -159,4 +190,8 @@ export function PortalsListClient({
       )}
     </div>
   );
+}
+
+function sitePaletteColor(hex: string) {
+  return hex;
 }

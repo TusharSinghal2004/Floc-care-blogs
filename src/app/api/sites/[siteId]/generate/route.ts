@@ -1,6 +1,10 @@
 import { getSiteById, updatePostContent } from "@/lib/db";
 import { generateBlogArticle } from "@/lib/llm";
-import type { GenerationStreamEvent, PostRecord } from "@/lib/types";
+import type {
+  GenerationStreamEvent,
+  PostRecord,
+  SiteWithPosts,
+} from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -10,7 +14,28 @@ export async function POST(
   context: { params: Promise<{ siteId: string }> }
 ) {
   const { siteId } = await context.params;
-  const site = await getSiteById(siteId);
+  let forceAll = false;
+  let fallbackSite: SiteWithPosts | null = null;
+
+  try {
+    const body = (await req.json()) as {
+      force?: boolean;
+      site?: SiteWithPosts;
+    };
+    forceAll = Boolean(body?.force);
+    if (body?.site && body.site.id === siteId) {
+      fallbackSite = body.site;
+    }
+  } catch {
+    // Optional body
+  }
+
+  let site = await getSiteById(siteId);
+  const hasServerRecord = Boolean(site);
+  if (!site) {
+    site = fallbackSite;
+  }
+
   if (!site) {
     return new Response(JSON.stringify({ error: "Site not found" }), {
       status: 404,
@@ -18,15 +43,8 @@ export async function POST(
     });
   }
 
-  let forceAll = false;
-  try {
-    const body = (await req.json()) as { force?: boolean };
-    forceAll = Boolean(body?.force);
-  } catch {
-    // Empty body defaults to generating pending/failed posts
-  }
-
-  const targets = site.posts.filter((p) =>
+  const activeSite = site;
+  const targets = activeSite.posts.filter((p) =>
     forceAll ? true : p.status !== "completed"
   );
 
@@ -49,7 +67,7 @@ export async function POST(
 
       send({
         type: "pipeline_start",
-        siteId: site.id,
+        siteId: activeSite.id,
         totalCount,
         completedCount: 0,
       });
@@ -57,7 +75,7 @@ export async function POST(
       if (targets.length === 0) {
         send({
           type: "pipeline_complete",
-          siteId: site.id,
+          siteId: activeSite.id,
           totalCount: 0,
           completedCount: 0,
         });
@@ -66,7 +84,7 @@ export async function POST(
       }
 
       const hasFastKey =
-        site.provider !== "pollinations" &&
+        activeSite.provider !== "pollinations" &&
         Boolean(
           process.env.GEMINI_API_KEY ||
             process.env.GROQ_API_KEY ||
@@ -79,10 +97,16 @@ export async function POST(
       const processOne = async (post: PostRecord) => {
         if (req.signal.aborted) return;
 
-        await updatePostContent(post.id, { status: "generating", errorMessage: null });
+        if (hasServerRecord) {
+          await updatePostContent(post.id, {
+            status: "generating",
+            errorMessage: null,
+          });
+        }
+
         send({
           type: "post_start",
-          siteId: site.id,
+          siteId: activeSite.id,
           postId: post.id,
           position: post.position,
           topic: post.topic,
@@ -91,12 +115,12 @@ export async function POST(
 
         try {
           const generated = await generateBlogArticle({
-            site,
+            site: activeSite,
             topic: post.topic,
             onStage: (stage) => {
               send({
                 type: "post_progress",
-                siteId: site.id,
+                siteId: activeSite.id,
                 postId: post.id,
                 position: post.position,
                 stage,
@@ -104,26 +128,32 @@ export async function POST(
             },
           });
 
-          const saved = await updatePostContent(post.id, {
-            title: generated.title,
-            metaDescription: generated.metaDescription,
-            contentMarkdown: generated.contentMarkdown,
-            modelUsed: generated.modelUsed,
-            providerUsed: generated.providerUsed,
-            generationMs: generated.generationMs,
-            status: "completed",
-            errorMessage: null,
-          });
+          const saved = hasServerRecord
+            ? await updatePostContent(post.id, {
+                title: generated.title,
+                metaDescription: generated.metaDescription,
+                contentMarkdown: generated.contentMarkdown,
+                modelUsed: generated.modelUsed,
+                providerUsed: generated.providerUsed,
+                generationMs: generated.generationMs,
+                status: "completed",
+                errorMessage: null,
+              })
+            : null;
 
           completedCount++;
           send({
             type: "post_complete",
-            siteId: site.id,
+            siteId: activeSite.id,
             postId: post.id,
             position: post.position,
             topic: post.topic,
             title: saved?.title || generated.title,
             slug: post.slug,
+            metaDescription:
+              saved?.metaDescription || generated.metaDescription,
+            contentMarkdown:
+              saved?.contentMarkdown || generated.contentMarkdown,
             wordCount: saved?.wordCount ?? generated.wordCount,
             modelUsed: generated.modelUsed,
             providerUsed: generated.providerUsed,
@@ -134,14 +164,16 @@ export async function POST(
         } catch (err) {
           const message =
             err instanceof Error ? err.message : "Unknown generation error";
-          await updatePostContent(post.id, {
-            status: "failed",
-            errorMessage: message,
-          });
+          if (hasServerRecord) {
+            await updatePostContent(post.id, {
+              status: "failed",
+              errorMessage: message,
+            });
+          }
 
           send({
             type: "post_error",
-            siteId: site.id,
+            siteId: activeSite.id,
             postId: post.id,
             position: post.position,
             topic: post.topic,
@@ -166,7 +198,7 @@ export async function POST(
 
       send({
         type: "pipeline_complete",
-        siteId: site.id,
+        siteId: activeSite.id,
         completedCount,
         totalCount,
       });

@@ -124,6 +124,8 @@ export interface GenerationStreamEvent {
   topic?: string;
   title?: string;
   slug?: string;
+  metaDescription?: string;
+  contentMarkdown?: string;
   wordCount?: number;
   modelUsed?: string;
   providerUsed?: string;

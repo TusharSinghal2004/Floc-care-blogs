@@ -1,45 +1,112 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Upload, AlertCircle, Check } from "lucide-react";
 import { deriveBrandPalette, isValidHex } from "@/lib/color";
 import { generateMonogramLogoDataUri } from "@/lib/markdown";
+import {
+  getSessionSiteById,
+  upsertSessionSite,
+} from "@/lib/client-session-store";
 import { PortalSubNav } from "@/components/PortalSubNav";
 import type { LayoutVariant, SiteWithPosts, WritingTone } from "@/lib/types";
 
 export function BrandSettingsClient({
+  siteId,
   initialSite,
 }: {
-  initialSite: SiteWithPosts;
+  siteId: string;
+  initialSite: SiteWithPosts | null;
 }) {
   const router = useRouter();
-  const [site, setSite] = useState<SiteWithPosts>(initialSite);
-  const [companyName, setCompanyName] = useState(initialSite.companyName);
-  const [tagline, setTagline] = useState(initialSite.tagline);
-  const [brandColor, setBrandColor] = useState(initialSite.brandColor);
-  const [logoUrl, setLogoUrl] = useState(initialSite.logoUrl);
+  const [site, setSite] = useState<SiteWithPosts | null>(initialSite);
+  const [resolved, setResolved] = useState(Boolean(initialSite));
+
+  const [companyName, setCompanyName] = useState(
+    initialSite?.companyName ?? ""
+  );
+  const [tagline, setTagline] = useState(initialSite?.tagline ?? "");
+  const [brandColor, setBrandColor] = useState(
+    initialSite?.brandColor ?? "#5746E3"
+  );
+  const [logoUrl, setLogoUrl] = useState(initialSite?.logoUrl ?? "");
   const [logoMode, setLogoMode] = useState<"upload" | "url">(
-    initialSite.logoUrl.startsWith("data:") || initialSite.logoUrl.startsWith("/")
+    !initialSite ||
+      initialSite.logoUrl.startsWith("data:") ||
+      initialSite.logoUrl.startsWith("/")
       ? "upload"
       : "url"
   );
   const [layoutVariant, setLayoutVariant] = useState<LayoutVariant>(
-    initialSite.layoutVariant
+    initialSite?.layoutVariant ?? "modern"
   );
-  const [tone, setTone] = useState<WritingTone>(initialSite.tone);
+  const [tone, setTone] = useState<WritingTone>(
+    initialSite?.tone ?? "authoritative"
+  );
   const [targetAudience, setTargetAudience] = useState(
-    initialSite.targetAudience
+    initialSite?.targetAudience ?? ""
   );
-  const [ctaLabel, setCtaLabel] = useState(initialSite.ctaLabel);
-  const [ctaUrl, setCtaUrl] = useState(initialSite.ctaUrl);
+  const [ctaLabel, setCtaLabel] = useState(initialSite?.ctaLabel ?? "");
+  const [ctaUrl, setCtaUrl] = useState(initialSite?.ctaUrl ?? "");
 
   const [saving, setSaving] = useState(false);
   const [savedBanner, setSavedBanner] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (initialSite) {
+      upsertSessionSite(initialSite);
+      setSite(initialSite);
+      setResolved(true);
+      return;
+    }
+
+    const fromSession = getSessionSiteById(siteId);
+    if (fromSession) {
+      setSite(fromSession);
+      setCompanyName(fromSession.companyName);
+      setTagline(fromSession.tagline);
+      setBrandColor(fromSession.brandColor);
+      setLogoUrl(fromSession.logoUrl);
+      setLogoMode(
+        fromSession.logoUrl.startsWith("data:") ||
+          fromSession.logoUrl.startsWith("/")
+          ? "upload"
+          : "url"
+      );
+      setLayoutVariant(fromSession.layoutVariant);
+      setTone(fromSession.tone);
+      setTargetAudience(fromSession.targetAudience);
+      setCtaLabel(fromSession.ctaLabel);
+      setCtaUrl(fromSession.ctaUrl);
+    }
+    setResolved(true);
+  }, [initialSite, siteId]);
+
   const palette = useMemo(() => deriveBrandPalette(brandColor), [brandColor]);
   const validHex = useMemo(() => isValidHex(brandColor), [brandColor]);
+
+  if (!resolved) {
+    return <div className="w-full px-6 py-10 sm:px-10 lg:px-14" />;
+  }
+
+  if (!site) {
+    return (
+      <div className="flex min-h-[70vh] flex-col items-center justify-center px-6 text-center">
+        <h1 className="text-xl font-semibold text-slate-900">
+          Portal not found in current session
+        </h1>
+        <Link
+          href="/"
+          className="mt-4 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white"
+        >
+          Create Portal
+        </Link>
+      </div>
+    );
+  }
 
   const handleLogoFileUpload = (file: File | undefined) => {
     if (!file) return;
@@ -73,6 +140,20 @@ export function BrandSettingsClient({
 
     setSaving(true);
     try {
+      const updatedLocal: SiteWithPosts = {
+        ...site,
+        companyName: companyName.trim() || site.companyName,
+        tagline: tagline.trim(),
+        logoUrl: logoUrl.trim() || site.logoUrl,
+        brandColor: palette.hex,
+        layoutVariant,
+        tone,
+        targetAudience: targetAudience.trim(),
+        ctaLabel: ctaLabel.trim(),
+        ctaUrl: ctaUrl.trim(),
+        updatedAt: new Date().toISOString(),
+      };
+
       const res = await fetch(`/api/sites/${site.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -88,9 +169,21 @@ export function BrandSettingsClient({
           ctaUrl,
         }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to update settings");
-      if (data.site) setSite(data.site);
+
+      if (res.ok) {
+        const data = await res.json();
+        if (data.site) {
+          setSite(data.site);
+          upsertSessionSite(data.site);
+        }
+      } else if (res.status === 404) {
+        setSite(updatedLocal);
+        upsertSessionSite(updatedLocal);
+      } else {
+        const data = await res.json();
+        throw new Error(data.error || "Failed to update settings");
+      }
+
       setSavedBanner(true);
       router.refresh();
     } catch (err) {

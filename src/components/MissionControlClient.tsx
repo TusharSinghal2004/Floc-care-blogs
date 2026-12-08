@@ -13,21 +13,34 @@ import {
   Plus,
 } from "lucide-react";
 import { deriveBrandPalette } from "@/lib/color";
+import { slugify } from "@/lib/markdown";
+import {
+  getSessionSiteById,
+  updateSessionSitePost,
+  upsertSessionSite,
+} from "@/lib/client-session-store";
 import { PortalSubNav } from "@/components/PortalSubNav";
-import type { GenerationStreamEvent, SiteWithPosts } from "@/lib/types";
+import type { GenerationStreamEvent, PostRecord, SiteWithPosts } from "@/lib/types";
 
 interface MissionControlClientProps {
-  initialSite: SiteWithPosts;
+  siteId: string;
+  initialSite: SiteWithPosts | null;
   autostart: boolean;
 }
 
 export function MissionControlClient({
+  siteId,
   initialSite,
   autostart,
 }: MissionControlClientProps) {
-  const [site, setSite] = useState<SiteWithPosts>(initialSite);
+  const [site, setSite] = useState<SiteWithPosts | null>(initialSite);
+  const [resolved, setResolved] = useState(Boolean(initialSite));
   const [isGenerating, setIsGenerating] = useState(
-    autostart && initialSite.posts.some((p) => p.status !== "completed")
+    Boolean(
+      autostart &&
+        initialSite &&
+        initialSite.posts.some((p) => p.status !== "completed")
+    )
   );
   const [stageByPostId, setStageByPostId] = useState<Record<string, string>>({});
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -37,84 +50,142 @@ export function MissionControlClient({
 
   const startedOnceRef = useRef(false);
   const abortRef = useRef<AbortController | null>(null);
+  const siteRef = useRef<SiteWithPosts | null>(initialSite);
+
+  useEffect(() => {
+    if (initialSite) {
+      upsertSessionSite(initialSite);
+      siteRef.current = initialSite;
+      setSite(initialSite);
+      setResolved(true);
+      return;
+    }
+
+    const fromSession = getSessionSiteById(siteId);
+    siteRef.current = fromSession;
+    setSite(fromSession);
+    setResolved(true);
+    if (
+      autostart &&
+      fromSession &&
+      fromSession.posts.some((p) => p.status !== "completed")
+    ) {
+      setIsGenerating(true);
+    }
+  }, [autostart, initialSite, siteId]);
 
   const palette = useMemo(
-    () => deriveBrandPalette(site.brandColor),
-    [site.brandColor]
+    () => deriveBrandPalette(site?.brandColor || "#5746E3"),
+    [site?.brandColor]
   );
 
   const refreshSite = useCallback(async () => {
-    const res = await fetch(`/api/sites/${site.id}`, { cache: "no-store" });
+    const res = await fetch(`/api/sites/${siteId}`, { cache: "no-store" });
     if (res.ok) {
       const data = await res.json();
-      if (data.site) setSite(data.site);
+      if (data.site) {
+        siteRef.current = data.site;
+        setSite(data.site);
+        upsertSessionSite(data.site);
+      }
     }
-  }, [site.id]);
+  }, [siteId]);
 
-  const applyEvent = useCallback((event: GenerationStreamEvent) => {
-    if (event.type === "post_start" && event.postId) {
-      setSite((prev) => ({
-        ...prev,
-        posts: prev.posts.map((p) =>
-          p.id === event.postId
-            ? { ...p, status: "generating", errorMessage: null }
-            : p
-        ),
-      }));
-      setStageByPostId((prev) => ({
-        ...prev,
-        [event.postId!]: event.stage || "Generating...",
-      }));
-    } else if (event.type === "post_progress" && event.postId) {
-      setStageByPostId((prev) => ({
-        ...prev,
-        [event.postId!]: event.stage || "Writing...",
-      }));
-    } else if (event.type === "post_complete" && event.postId) {
-      setSite((prev) => ({
-        ...prev,
-        posts: prev.posts.map((p) =>
-          p.id === event.postId
-            ? {
-                ...p,
-                status: "completed",
-                title: event.title || p.title,
-                wordCount: event.wordCount ?? p.wordCount,
-                readingTimeMinutes: Math.max(
-                  1,
-                  Math.ceil((event.wordCount ?? 1000) / 210)
-                ),
-                modelUsed: event.modelUsed || p.modelUsed,
-                providerUsed: event.providerUsed || p.providerUsed,
-                generationMs: event.generationMs ?? p.generationMs,
-                errorMessage: null,
-              }
-            : p
-        ),
-      }));
-      setStageByPostId((prev) => {
-        const copy = { ...prev };
-        delete copy[event.postId!];
-        return copy;
-      });
-    } else if (event.type === "post_error" && event.postId) {
-      setSite((prev) => ({
-        ...prev,
-        posts: prev.posts.map((p) =>
-          p.id === event.postId
-            ? {
-                ...p,
-                status: "failed",
-                errorMessage: event.error || "Failed",
-              }
-            : p
-        ),
-      }));
-    }
-  }, []);
+  const applyEvent = useCallback(
+    (event: GenerationStreamEvent) => {
+      if (event.type === "post_start" && event.postId) {
+        setSite((prev) => {
+          if (!prev) return prev;
+          const next = {
+            ...prev,
+            posts: prev.posts.map((p) =>
+              p.id === event.postId
+                ? { ...p, status: "generating" as const, errorMessage: null }
+                : p
+            ),
+          };
+          siteRef.current = next;
+          return next;
+        });
+        setStageByPostId((prev) => ({
+          ...prev,
+          [event.postId!]: event.stage || "Generating...",
+        }));
+      } else if (event.type === "post_progress" && event.postId) {
+        setStageByPostId((prev) => ({
+          ...prev,
+          [event.postId!]: event.stage || "Writing...",
+        }));
+      } else if (event.type === "post_complete" && event.postId) {
+        const patch: Partial<PostRecord> = {
+          status: "completed",
+          title: event.title,
+          metaDescription: event.metaDescription,
+          contentMarkdown: event.contentMarkdown,
+          wordCount: event.wordCount,
+          readingTimeMinutes: Math.max(
+            1,
+            Math.ceil((event.wordCount ?? 1000) / 210)
+          ),
+          modelUsed: event.modelUsed,
+          providerUsed: event.providerUsed,
+          generationMs: event.generationMs,
+          errorMessage: null,
+        };
+        const updatedSession = updateSessionSitePost(siteId, event.postId, patch);
+        if (updatedSession) {
+          siteRef.current = updatedSession;
+          setSite(updatedSession);
+        } else {
+          setSite((prev) => {
+            if (!prev) return prev;
+            const next = {
+              ...prev,
+              posts: prev.posts.map((p) =>
+                p.id === event.postId ? { ...p, ...patch } : p
+              ),
+            };
+            siteRef.current = next;
+            return next;
+          });
+        }
+        setStageByPostId((prev) => {
+          const copy = { ...prev };
+          delete copy[event.postId!];
+          return copy;
+        });
+      } else if (event.type === "post_error" && event.postId) {
+        updateSessionSitePost(siteId, event.postId, {
+          status: "failed",
+          errorMessage: event.error || "Failed",
+        });
+        setSite((prev) => {
+          if (!prev) return prev;
+          const next = {
+            ...prev,
+            posts: prev.posts.map((p) =>
+              p.id === event.postId
+                ? {
+                    ...p,
+                    status: "failed" as const,
+                    errorMessage: event.error || "Failed",
+                  }
+                : p
+            ),
+          };
+          siteRef.current = next;
+          return next;
+        });
+      }
+    },
+    [siteId]
+  );
 
   const startPipeline = useCallback(
     async (force = false) => {
+      const currentSite = siteRef.current;
+      if (!currentSite) return;
+
       abortRef.current?.abort();
       setBannerError(null);
       setIsGenerating(true);
@@ -123,10 +194,10 @@ export function MissionControlClient({
       abortRef.current = controller;
 
       try {
-        const res = await fetch(`/api/sites/${site.id}/generate`, {
+        const res = await fetch(`/api/sites/${currentSite.id}/generate`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ force }),
+          body: JSON.stringify({ force, site: currentSite }),
           signal: controller.signal,
         });
 
@@ -183,28 +254,45 @@ export function MissionControlClient({
         }
       }
     },
-    [applyEvent, refreshSite, site.id]
+    [applyEvent, refreshSite]
   );
 
-  // Trigger autostart once on mount without aborting when site.posts updates
   useEffect(() => {
-    if (autostart && !startedOnceRef.current) {
-      const hasPending = initialSite.posts.some(
-        (p) => p.status !== "completed"
-      );
-      if (hasPending) {
-        startedOnceRef.current = true;
-        void startPipeline(false);
-      }
+    if (!resolved || !site || startedOnceRef.current) return;
+    if (autostart && site.posts.some((p) => p.status !== "completed")) {
+      startedOnceRef.current = true;
+      void startPipeline(false);
     }
-  }, [autostart, initialSite.posts, startPipeline]);
+  }, [autostart, resolved, site, startPipeline]);
 
-  // Abort SSE stream only when component actually unmounts
   useEffect(() => {
     return () => {
       abortRef.current?.abort();
     };
   }, []);
+
+  if (!resolved) {
+    return <div className="w-full px-6 py-10 sm:px-10 lg:px-14" />;
+  }
+
+  if (!site) {
+    return (
+      <div className="flex min-h-[70vh] flex-col items-center justify-center px-6 text-center">
+        <h1 className="text-xl font-semibold text-slate-900">
+          Portal not found in current session
+        </h1>
+        <p className="mt-1 text-sm text-slate-500">
+          Create a new portal to generate and view articles in this session.
+        </p>
+        <Link
+          href="/"
+          className="mt-4 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white"
+        >
+          Create Portal
+        </Link>
+      </div>
+    );
+  }
 
   const handleCopyUrl = (postSlug: string, id: string) => {
     const fullUrl = `${window.location.origin}/s/${site.slug}/${postSlug}`;
@@ -215,19 +303,65 @@ export function MissionControlClient({
 
   const handleAddTopic = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newTopic.trim() || site.posts.length >= 10) return;
+    const trimmed = newTopic.trim();
+    if (!trimmed || site.posts.length >= 10) return;
     setAddingTopic(true);
     setBannerError(null);
     try {
       const res = await fetch(`/api/sites/${site.id}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ topic: newTopic.trim() }),
+        body: JSON.stringify({ topic: trimmed }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to add topic");
-      setNewTopic("");
-      await refreshSite();
+      if (res.ok) {
+        const data = await res.json();
+        const nextSite: SiteWithPosts = {
+          ...site,
+          posts: [...site.posts, data.post],
+        };
+        siteRef.current = nextSite;
+        setSite(nextSite);
+        upsertSessionSite(nextSite);
+        setNewTopic("");
+      } else if (res.status === 404) {
+        // Ephemeral session fallback
+        const existingSlugs = new Set(site.posts.map((p) => p.slug));
+        const base = slugify(trimmed).slice(0, 72);
+        let postSlug = base;
+        let n = 2;
+        while (existingSlugs.has(postSlug)) postSlug = `${base}-${n++}`;
+        const now = new Date().toISOString();
+        const added: PostRecord = {
+          id: crypto.randomUUID(),
+          siteId: site.id,
+          position: site.posts.length + 1,
+          topic: trimmed,
+          slug: postSlug,
+          title: trimmed,
+          metaDescription: "",
+          contentMarkdown: "",
+          wordCount: 0,
+          readingTimeMinutes: 1,
+          modelUsed: "",
+          providerUsed: "",
+          generationMs: 0,
+          status: "pending",
+          errorMessage: null,
+          createdAt: now,
+          updatedAt: now,
+        };
+        const nextSite: SiteWithPosts = {
+          ...site,
+          posts: [...site.posts, added],
+        };
+        siteRef.current = nextSite;
+        setSite(nextSite);
+        upsertSessionSite(nextSite);
+        setNewTopic("");
+      } else {
+        const data = await res.json();
+        throw new Error(data.error || "Failed to add topic");
+      }
     } catch (err) {
       setBannerError(
         err instanceof Error ? err.message : "Failed to add topic"
@@ -240,6 +374,11 @@ export function MissionControlClient({
   const completedCount = site.posts.filter(
     (p) => p.status === "completed"
   ).length;
+  const failedCount = site.posts.filter((p) => p.status === "failed").length;
+  const inQueueCount = Math.max(
+    0,
+    site.posts.length - completedCount - failedCount
+  );
   const pendingOrFailedCount = site.posts.filter(
     (p) => p.status === "pending" || p.status === "failed"
   ).length;
@@ -248,14 +387,7 @@ export function MissionControlClient({
       ? Math.round((completedCount / site.posts.length) * 100)
       : 0;
 
-  // Clean full-screen white generation loader + scrollable progress list
   if (isGenerating) {
-    const failedCount = site.posts.filter((p) => p.status === "failed").length;
-    const inQueueCount = Math.max(
-      0,
-      site.posts.length - completedCount - failedCount
-    );
-
     return (
       <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-white px-6 py-10 sm:px-10">
         <div className="w-full max-w-4xl text-center">
@@ -346,7 +478,6 @@ export function MissionControlClient({
     <div className="w-full px-6 py-8 sm:px-10 lg:px-14">
       <PortalSubNav site={site} active="pages" />
 
-      {/* Result Summary & Actions */}
       <div className="rounded-xl border border-slate-200 bg-white p-5">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
@@ -389,7 +520,6 @@ export function MissionControlClient({
         </div>
       )}
 
-      {/* Pages List */}
       <div className="mt-5 overflow-hidden rounded-xl border border-slate-200 bg-white">
         <div className="divide-y divide-slate-100">
           {site.posts.map((post) => (
@@ -470,7 +600,6 @@ export function MissionControlClient({
         </div>
       </div>
 
-      {/* Add Topic if < 10 */}
       {site.posts.length < 10 && (
         <form
           onSubmit={handleAddTopic}
