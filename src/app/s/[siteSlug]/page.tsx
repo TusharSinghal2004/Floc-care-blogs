@@ -37,8 +37,11 @@ export default async function HostedSiteHubPage({
 }) {
   const { siteSlug } = await params;
   const site = await getSiteBySlug(siteSlug);
-  if (!site) {
-    return <ClientHostedHub siteSlug={siteSlug} />;
+  const allDone =
+    site && site.posts.length > 0 && site.posts.every((p) => p.status === "completed");
+
+  if (!allDone) {
+    return <ClientHostedHub siteSlug={siteSlug} serverSite={site} />;
   }
   return <HostedHubView site={site} />;
 }

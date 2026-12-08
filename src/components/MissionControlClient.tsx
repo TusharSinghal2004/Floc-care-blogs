@@ -16,6 +16,7 @@ import { deriveBrandPalette } from "@/lib/color";
 import { slugify } from "@/lib/markdown";
 import {
   getSessionSiteById,
+  mergePreferRicherSite,
   updateSessionSitePost,
   upsertSessionSite,
 } from "@/lib/client-session-store";
@@ -53,22 +54,18 @@ export function MissionControlClient({
   const siteRef = useRef<SiteWithPosts | null>(initialSite);
 
   useEffect(() => {
-    if (initialSite) {
-      upsertSessionSite(initialSite);
-      siteRef.current = initialSite;
-      setSite(initialSite);
-      setResolved(true);
-      return;
-    }
-
     const fromSession = getSessionSiteById(siteId);
-    siteRef.current = fromSession;
-    setSite(fromSession);
+    const chosen = mergePreferRicherSite(initialSite, fromSession);
+    if (chosen) {
+      upsertSessionSite(chosen);
+    }
+    siteRef.current = chosen;
+    setSite(chosen);
     setResolved(true);
     if (
       autostart &&
-      fromSession &&
-      fromSession.posts.some((p) => p.status !== "completed")
+      chosen &&
+      chosen.posts.some((p) => p.status !== "completed")
     ) {
       setIsGenerating(true);
     }
@@ -78,18 +75,6 @@ export function MissionControlClient({
     () => deriveBrandPalette(site?.brandColor || "#5746E3"),
     [site?.brandColor]
   );
-
-  const refreshSite = useCallback(async () => {
-    const res = await fetch(`/api/sites/${siteId}`, { cache: "no-store" });
-    if (res.ok) {
-      const data = await res.json();
-      if (data.site) {
-        siteRef.current = data.site;
-        setSite(data.site);
-        upsertSessionSite(data.site);
-      }
-    }
-  }, [siteId]);
 
   const applyEvent = useCallback(
     (event: GenerationStreamEvent) => {
@@ -239,8 +224,6 @@ export function MissionControlClient({
         if (buffer.trim()) {
           processChunks([buffer]);
         }
-
-        await refreshSite();
       } catch (err) {
         if ((err as Error).name !== "AbortError") {
           setBannerError(
@@ -254,7 +237,7 @@ export function MissionControlClient({
         }
       }
     },
-    [applyEvent, refreshSite]
+    [applyEvent]
   );
 
   useEffect(() => {

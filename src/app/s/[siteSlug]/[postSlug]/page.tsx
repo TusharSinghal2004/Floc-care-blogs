@@ -37,8 +37,18 @@ export default async function HostedPostPage({
 }) {
   const { siteSlug, postSlug } = await params;
   const data = await getPostBySlugs(siteSlug, postSlug);
-  if (!data) {
-    return <ClientHostedPost siteSlug={siteSlug} postSlug={postSlug} />;
+
+  if (!data || data.post.status !== "completed") {
+    const serverSite = data
+      ? { ...data.site, posts: data.allPosts }
+      : null;
+    return (
+      <ClientHostedPost
+        siteSlug={siteSlug}
+        postSlug={postSlug}
+        serverSite={serverSite}
+      />
+    );
   }
 
   return (

@@ -47,6 +47,28 @@ export function getSessionSiteBySlug(slug: string): SiteWithPosts | null {
   return readAll().find((s) => s.slug === slug) ?? null;
 }
 
+export function mergePreferRicherSite(
+  serverSite: SiteWithPosts | null,
+  sessionSite: SiteWithPosts | null
+): SiteWithPosts | null {
+  if (!serverSite) return sessionSite;
+  if (!sessionSite) return serverSite;
+  const serverCompleted = serverSite.posts.filter(
+    (p) => p.status === "completed"
+  ).length;
+  const sessionCompleted = sessionSite.posts.filter(
+    (p) => p.status === "completed"
+  ).length;
+  if (sessionCompleted > serverCompleted) return sessionSite;
+  if (
+    sessionCompleted === serverCompleted &&
+    sessionSite.updatedAt > serverSite.updatedAt
+  ) {
+    return sessionSite;
+  }
+  return serverSite;
+}
+
 export function upsertSessionSite(site: SiteWithPosts): void {
   const sites = readAll();
   const idx = sites.findIndex((s) => s.id === site.id);

@@ -2,18 +2,31 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { getSessionSiteBySlug } from "@/lib/client-session-store";
+import {
+  getSessionSiteBySlug,
+  mergePreferRicherSite,
+} from "@/lib/client-session-store";
 import { HostedHubView } from "@/components/HostedHubView";
 import type { SiteWithPosts } from "@/lib/types";
 
-export function ClientHostedHub({ siteSlug }: { siteSlug: string }) {
-  const [site, setSite] = useState<SiteWithPosts | null>(null);
-  const [checked, setChecked] = useState(false);
+export function ClientHostedHub({
+  siteSlug,
+  serverSite = null,
+}: {
+  siteSlug: string;
+  serverSite?: SiteWithPosts | null;
+}) {
+  const [site, setSite] = useState<SiteWithPosts | null>(serverSite);
+  const [checked, setChecked] = useState(Boolean(serverSite));
 
   useEffect(() => {
-    setSite(getSessionSiteBySlug(siteSlug));
+    const merged = mergePreferRicherSite(
+      serverSite,
+      getSessionSiteBySlug(siteSlug)
+    );
+    setSite(merged);
     setChecked(true);
-  }, [siteSlug]);
+  }, [serverSite, siteSlug]);
 
   if (!checked) {
     return <div className="min-h-screen bg-slate-50" />;
