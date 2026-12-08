@@ -399,14 +399,14 @@ META: <145-160 character meta description>
 ---
 <Markdown body>
 2. Do NOT include an H1 (# ) heading in the Markdown body—start with an engaging 2-paragraph introduction, then use ## for major sections and ### for subsections.
-3. Write 980 to 1,180 words of rich, concrete, non-fluffy prose. Avoid shallow filler.
+3. Write 1,050 to 1,150 words (aiming for ~1,100 words) of rich, concrete, non-fluffy prose. Never stop below 1,000 words. Avoid shallow filler.
 4. Include 5 to 6 well-developed ## sections, bulleted or numbered action lists, at least one insightful blockquote (> ), and finish with a "## Key Takeaways" section and a "## Conclusion" that naturally connects to ${site.companyName}.`;
 
   const userPrompt = `Write a comprehensive, ~1,000-word blog post on the following topic:
 Topic: "${topic}"
 ${customInstructions ? `Additional Editor Instructions: ${customInstructions}` : ""}
 
-Ensure the post reaches ~1,000–1,150 words with practical depth, clear subheadings, and authoritative formatting.`;
+Ensure the post reaches at least 1,050–1,150 words (~1,100 words target) with practical depth, clear subheadings, and authoritative formatting.`;
 
   const initial = await runChatCompletion(site.provider, [
     { role: "system", content: systemPrompt },
@@ -419,10 +419,10 @@ Ensure the post reaches ~1,000–1,150 words with practical depth, clear subhead
   let modelUsed = initial.modelUsed;
   let providerUsed = initial.providerUsed;
 
-  // Automatic expansion pass if the free LLM stopped short of the ~1,000-word benchmark
-  if (wordCount < 880) {
-    const needed = Math.max(280, 1050 - wordCount);
-    onStage?.(`Expanding depth (${wordCount}w → ~1,000w)`);
+  // Automatic expansion pass if the LLM stopped short of 1,000 words (targeting ~1,100w)
+  if (wordCount < 1000) {
+    const needed = Math.max(180, 1100 - wordCount);
+    onStage?.(`Expanding depth (${wordCount}w → ~1,100w)`);
     try {
       const expansion = await runChatCompletion(site.provider, [
         {
