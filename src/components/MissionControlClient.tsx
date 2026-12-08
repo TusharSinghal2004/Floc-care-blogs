@@ -1,0 +1,498 @@
+"use client";
+
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import {
+  Play,
+  RefreshCw,
+  ExternalLink,
+  Copy,
+  Check,
+  AlertCircle,
+  Loader2,
+  Plus,
+} from "lucide-react";
+import { deriveBrandPalette } from "@/lib/color";
+import { PortalSubNav } from "@/components/PortalSubNav";
+import type { GenerationStreamEvent, SiteWithPosts } from "@/lib/types";
+
+interface MissionControlClientProps {
+  initialSite: SiteWithPosts;
+  autostart: boolean;
+}
+
+export function MissionControlClient({
+  initialSite,
+  autostart,
+}: MissionControlClientProps) {
+  const [site, setSite] = useState<SiteWithPosts>(initialSite);
+  const [isGenerating, setIsGenerating] = useState(
+    autostart && initialSite.posts.some((p) => p.status !== "completed")
+  );
+  const [stageByPostId, setStageByPostId] = useState<Record<string, string>>({});
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [newTopic, setNewTopic] = useState("");
+  const [addingTopic, setAddingTopic] = useState(false);
+  const [bannerError, setBannerError] = useState<string | null>(null);
+
+  const startedOnceRef = useRef(false);
+  const abortRef = useRef<AbortController | null>(null);
+
+  const palette = useMemo(
+    () => deriveBrandPalette(site.brandColor),
+    [site.brandColor]
+  );
+
+  const refreshSite = useCallback(async () => {
+    const res = await fetch(`/api/sites/${site.id}`, { cache: "no-store" });
+    if (res.ok) {
+      const data = await res.json();
+      if (data.site) setSite(data.site);
+    }
+  }, [site.id]);
+
+  const applyEvent = useCallback((event: GenerationStreamEvent) => {
+    if (event.type === "post_start" && event.postId) {
+      setSite((prev) => ({
+        ...prev,
+        posts: prev.posts.map((p) =>
+          p.id === event.postId
+            ? { ...p, status: "generating", errorMessage: null }
+            : p
+        ),
+      }));
+      setStageByPostId((prev) => ({
+        ...prev,
+        [event.postId!]: event.stage || "Generating...",
+      }));
+    } else if (event.type === "post_progress" && event.postId) {
+      setStageByPostId((prev) => ({
+        ...prev,
+        [event.postId!]: event.stage || "Writing...",
+      }));
+    } else if (event.type === "post_complete" && event.postId) {
+      setSite((prev) => ({
+        ...prev,
+        posts: prev.posts.map((p) =>
+          p.id === event.postId
+            ? {
+                ...p,
+                status: "completed",
+                title: event.title || p.title,
+                wordCount: event.wordCount ?? p.wordCount,
+                readingTimeMinutes: Math.max(
+                  1,
+                  Math.ceil((event.wordCount ?? 1000) / 210)
+                ),
+                modelUsed: event.modelUsed || p.modelUsed,
+                providerUsed: event.providerUsed || p.providerUsed,
+                generationMs: event.generationMs ?? p.generationMs,
+                errorMessage: null,
+              }
+            : p
+        ),
+      }));
+      setStageByPostId((prev) => {
+        const copy = { ...prev };
+        delete copy[event.postId!];
+        return copy;
+      });
+    } else if (event.type === "post_error" && event.postId) {
+      setSite((prev) => ({
+        ...prev,
+        posts: prev.posts.map((p) =>
+          p.id === event.postId
+            ? {
+                ...p,
+                status: "failed",
+                errorMessage: event.error || "Failed",
+              }
+            : p
+        ),
+      }));
+    }
+  }, []);
+
+  const startPipeline = useCallback(
+    async (force = false) => {
+      abortRef.current?.abort();
+      setBannerError(null);
+      setIsGenerating(true);
+
+      const controller = new AbortController();
+      abortRef.current = controller;
+
+      try {
+        const res = await fetch(`/api/sites/${site.id}/generate`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ force }),
+          signal: controller.signal,
+        });
+
+        if (!res.ok || !res.body) {
+          throw new Error("Failed to start generation stream.");
+        }
+
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+
+        const processChunks = (chunks: string[]) => {
+          for (const chunk of chunks) {
+            const dataLine = chunk
+              .split("\n")
+              .find((l) => l.startsWith("data: "));
+            if (!dataLine) continue;
+            try {
+              const event = JSON.parse(
+                dataLine.slice(6)
+              ) as GenerationStreamEvent;
+              applyEvent(event);
+            } catch {
+              // Ignore malformed partial frame
+            }
+          }
+        };
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+
+          const lines = buffer.split("\n\n");
+          buffer = lines.pop() || "";
+          processChunks(lines);
+        }
+
+        if (buffer.trim()) {
+          processChunks([buffer]);
+        }
+
+        await refreshSite();
+      } catch (err) {
+        if ((err as Error).name !== "AbortError") {
+          setBannerError(
+            err instanceof Error ? err.message : "Pipeline encountered an error"
+          );
+        }
+      } finally {
+        setIsGenerating(false);
+        if (abortRef.current === controller) {
+          abortRef.current = null;
+        }
+      }
+    },
+    [applyEvent, refreshSite, site.id]
+  );
+
+  // Trigger autostart once on mount without aborting when site.posts updates
+  useEffect(() => {
+    if (autostart && !startedOnceRef.current) {
+      const hasPending = initialSite.posts.some(
+        (p) => p.status !== "completed"
+      );
+      if (hasPending) {
+        startedOnceRef.current = true;
+        void startPipeline(false);
+      }
+    }
+  }, [autostart, initialSite.posts, startPipeline]);
+
+  // Abort SSE stream only when component actually unmounts
+  useEffect(() => {
+    return () => {
+      abortRef.current?.abort();
+    };
+  }, []);
+
+  const handleCopyUrl = (postSlug: string, id: string) => {
+    const fullUrl = `${window.location.origin}/s/${site.slug}/${postSlug}`;
+    navigator.clipboard.writeText(fullUrl);
+    setCopiedId(id);
+    setTimeout(() => setCopiedId(null), 1800);
+  };
+
+  const handleAddTopic = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newTopic.trim() || site.posts.length >= 10) return;
+    setAddingTopic(true);
+    setBannerError(null);
+    try {
+      const res = await fetch(`/api/sites/${site.id}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ topic: newTopic.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to add topic");
+      setNewTopic("");
+      await refreshSite();
+    } catch (err) {
+      setBannerError(
+        err instanceof Error ? err.message : "Failed to add topic"
+      );
+    } finally {
+      setAddingTopic(false);
+    }
+  };
+
+  const completedCount = site.posts.filter(
+    (p) => p.status === "completed"
+  ).length;
+  const pendingOrFailedCount = site.posts.filter(
+    (p) => p.status === "pending" || p.status === "failed"
+  ).length;
+  const progressPct =
+    site.posts.length > 0
+      ? Math.round((completedCount / site.posts.length) * 100)
+      : 0;
+
+  // Clean full-screen white generation loader + scrollable progress list
+  if (isGenerating) {
+    const failedCount = site.posts.filter((p) => p.status === "failed").length;
+    const inQueueCount = Math.max(
+      0,
+      site.posts.length - completedCount - failedCount
+    );
+
+    return (
+      <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-white px-6 py-10 sm:px-10">
+        <div className="w-full max-w-4xl text-center">
+          <div
+            className="mx-auto mb-5 flex h-12 w-12 items-center justify-center rounded-full border-2 border-slate-200"
+            style={{ borderTopColor: palette.hex }}
+          >
+            <Loader2
+              className="h-6 w-6 animate-spin"
+              style={{ color: palette.hex }}
+            />
+          </div>
+
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+            Generating {site.companyName} Articles
+          </h1>
+
+          <div className="mt-6 grid gap-4 sm:grid-cols-2">
+            <div className="rounded-xl border border-slate-200 bg-slate-50 px-6 py-5">
+              <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                Articles Generated
+              </div>
+              <div
+                className="mt-1 text-4xl font-bold tabular-nums sm:text-5xl"
+                style={{ color: palette.hex }}
+              >
+                {completedCount}
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-slate-200 bg-slate-50 px-6 py-5">
+              <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                Articles in Queue
+              </div>
+              <div className="mt-1 text-4xl font-bold tabular-nums text-slate-900 sm:text-5xl">
+                {inQueueCount}
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-6 h-2 w-full overflow-hidden rounded-full bg-slate-100">
+            <div
+              className="h-full rounded-full transition-all duration-500"
+              style={{
+                width: `${progressPct}%`,
+                backgroundColor: palette.hex,
+              }}
+            />
+          </div>
+
+          <div className="mt-6 max-h-72 overflow-y-auto rounded-xl border border-slate-200 bg-white text-left">
+            <div className="divide-y divide-slate-100">
+              {site.posts.map((post) => {
+                const stage = stageByPostId[post.id];
+                return (
+                  <div
+                    key={post.id}
+                    className="flex items-center justify-between gap-3 px-4 py-3 text-sm"
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span className="font-mono text-xs text-slate-400">
+                        {String(post.position).padStart(2, "0")}
+                      </span>
+                      <span className="truncate font-medium text-slate-800">
+                        {post.topic}
+                      </span>
+                    </div>
+                    <span className="shrink-0 text-xs font-medium text-slate-500">
+                      {post.status === "completed"
+                        ? `Generated (${post.wordCount}w)`
+                        : post.status === "generating"
+                          ? stage || "Generating..."
+                          : post.status === "failed"
+                            ? "Failed"
+                            : "In Queue"}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="w-full px-6 py-8 sm:px-10 lg:px-14">
+      <PortalSubNav site={site} active="pages" />
+
+      {/* Result Summary & Actions */}
+      <div className="rounded-xl border border-slate-200 bg-white p-5">
+        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+          <div>
+            <h2 className="text-sm font-semibold text-slate-900">
+              Generated Pages ({completedCount}/{site.posts.length} published)
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-500">
+              Select any page to open, copy link, or edit.
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {pendingOrFailedCount > 0 && (
+              <button
+                type="button"
+                onClick={() => startPipeline(false)}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-medium text-white hover:bg-slate-800"
+              >
+                <Play className="h-3.5 w-3.5" />
+                Generate ({pendingOrFailedCount})
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => startPipeline(true)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              Regenerate All
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {bannerError && (
+        <div className="mt-4 flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm text-rose-800">
+          <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
+          <span>{bannerError}</span>
+        </div>
+      )}
+
+      {/* Pages List */}
+      <div className="mt-5 overflow-hidden rounded-xl border border-slate-200 bg-white">
+        <div className="divide-y divide-slate-100">
+          {site.posts.map((post) => (
+            <div
+              key={post.id}
+              className="flex flex-col justify-between gap-3 px-5 py-4 sm:flex-row sm:items-center"
+            >
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-mono text-xs text-slate-400">
+                    {String(post.position).padStart(2, "0")}
+                  </span>
+                  <Link
+                    href={`/s/${site.slug}/${post.slug}`}
+                    target="_blank"
+                    className="truncate text-sm font-semibold text-slate-900 hover:underline"
+                  >
+                    {post.title}
+                  </Link>
+
+                  {post.status === "completed" && (
+                    <span className="rounded bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700">
+                      Live · {post.wordCount.toLocaleString()}w
+                    </span>
+                  )}
+                  {post.status === "pending" && (
+                    <span className="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-500">
+                      Queued
+                    </span>
+                  )}
+                  {post.status === "failed" && (
+                    <span className="rounded bg-rose-50 px-2 py-0.5 text-[11px] font-medium text-rose-700">
+                      Failed
+                    </span>
+                  )}
+                </div>
+
+                <p className="mt-1 truncate pl-6 font-mono text-xs text-slate-400">
+                  /s/{site.slug}/{post.slug}
+                </p>
+                {post.errorMessage && (
+                  <p className="mt-1 pl-6 text-xs text-rose-600">
+                    {post.errorMessage}
+                  </p>
+                )}
+              </div>
+
+              <div className="flex shrink-0 items-center gap-2 pl-6 sm:pl-0">
+                <Link
+                  href={`/s/${site.slug}/${post.slug}`}
+                  target="_blank"
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" />
+                  Open
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => handleCopyUrl(post.slug, post.id)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  {copiedId === post.id ? (
+                    <Check className="h-3.5 w-3.5 text-emerald-600" />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5" />
+                  )}
+                  {copiedId === post.id ? "Copied" : "Copy"}
+                </button>
+                <Link
+                  href={`/dashboard/${site.id}/posts/${post.id}`}
+                  className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  Edit
+                </Link>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Add Topic if < 10 */}
+      {site.posts.length < 10 && (
+        <form
+          onSubmit={handleAddTopic}
+          className="mt-4 flex flex-wrap items-center gap-2.5 rounded-xl border border-slate-200 bg-white p-3.5"
+        >
+          <input
+            type="text"
+            value={newTopic}
+            onChange={(e) => setNewTopic(e.target.value)}
+            placeholder={`Add another topic (${site.posts.length}/10)...`}
+            className="min-w-[220px] flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-sm outline-none focus:border-slate-900"
+          />
+          <button
+            type="submit"
+            disabled={addingTopic || !newTopic.trim()}
+            className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-40"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            {addingTopic ? "Adding..." : "Add Topic"}
+          </button>
+        </form>
+      )}
+    </div>
+  );
+}
