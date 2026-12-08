@@ -162,6 +162,9 @@ export function StepSettingsClient({
                 </option>
               ))}
             </select>
+            <p className="mt-1.5 text-xs text-slate-500">
+              Google Gemini is preferred for best quality and speed.
+            </p>
           </div>
 
           <div>
