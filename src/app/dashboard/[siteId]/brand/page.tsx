@@ -11,9 +11,9 @@ export default async function BrandSettingsPage({
   params: Promise<{ siteId: string }>;
 }) {
   const { siteId } = await params;
-  const site = getSiteById(siteId);
+  const site = await getSiteById(siteId);
   if (!site) notFound();
-  const sites = listSites();
+  const sites = await listSites();
 
   return (
     <div className="min-h-screen bg-slate-50">

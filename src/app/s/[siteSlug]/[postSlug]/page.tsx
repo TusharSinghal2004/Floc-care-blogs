@@ -18,7 +18,7 @@ export async function generateMetadata({
   params: Promise<{ siteSlug: string; postSlug: string }>;
 }): Promise<Metadata> {
   const { siteSlug, postSlug } = await params;
-  const data = getPostBySlugs(siteSlug, postSlug);
+  const data = await getPostBySlugs(siteSlug, postSlug);
   if (!data) return { title: "Article Not Found" };
 
   return {
@@ -43,7 +43,7 @@ export default async function HostedPostPage({
   params: Promise<{ siteSlug: string; postSlug: string }>;
 }) {
   const { siteSlug, postSlug } = await params;
-  const data = getPostBySlugs(siteSlug, postSlug);
+  const data = await getPostBySlugs(siteSlug, postSlug);
   if (!data) notFound();
 
   const { site, post, allPosts } = data;

@@ -9,7 +9,7 @@ export async function GET(
   context: { params: Promise<{ siteId: string }> }
 ) {
   const { siteId } = await context.params;
-  const site = getSiteById(siteId);
+  const site = await getSiteById(siteId);
   if (!site) {
     return NextResponse.json({ error: "Site not found" }, { status: 404 });
   }

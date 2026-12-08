@@ -4,8 +4,8 @@ import { PortalsListClient } from "@/components/PortalsListClient";
 
 export const dynamic = "force-dynamic";
 
-export default function PortalsPage() {
-  const sites = listSites();
+export default async function PortalsPage() {
+  const sites = await listSites();
 
   return (
     <div className="min-h-screen bg-slate-50">

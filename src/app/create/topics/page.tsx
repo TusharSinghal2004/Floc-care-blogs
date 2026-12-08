@@ -4,8 +4,8 @@ import { StepTopicsClient } from "@/components/StepTopicsClient";
 
 export const dynamic = "force-dynamic";
 
-export default function CreateTopicsPage() {
-  const sites = listSites();
+export default async function CreateTopicsPage() {
+  const sites = await listSites();
 
   return (
     <div className="min-h-screen bg-slate-50">

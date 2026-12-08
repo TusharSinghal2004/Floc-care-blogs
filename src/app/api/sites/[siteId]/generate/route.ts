@@ -10,7 +10,7 @@ export async function POST(
   context: { params: Promise<{ siteId: string }> }
 ) {
   const { siteId } = await context.params;
-  const site = getSiteById(siteId);
+  const site = await getSiteById(siteId);
   if (!site) {
     return new Response(JSON.stringify({ error: "Site not found" }), {
       status: 404,
@@ -79,7 +79,7 @@ export async function POST(
       const processOne = async (post: PostRecord) => {
         if (req.signal.aborted) return;
 
-        updatePostContent(post.id, { status: "generating", errorMessage: null });
+        await updatePostContent(post.id, { status: "generating", errorMessage: null });
         send({
           type: "post_start",
           siteId: site.id,
@@ -104,7 +104,7 @@ export async function POST(
             },
           });
 
-          const saved = updatePostContent(post.id, {
+          const saved = await updatePostContent(post.id, {
             title: generated.title,
             metaDescription: generated.metaDescription,
             contentMarkdown: generated.contentMarkdown,
@@ -134,7 +134,7 @@ export async function POST(
         } catch (err) {
           const message =
             err instanceof Error ? err.message : "Unknown generation error";
-          updatePostContent(post.id, {
+          await updatePostContent(post.id, {
             status: "failed",
             errorMessage: message,
           });

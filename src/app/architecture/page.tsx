@@ -5,9 +5,9 @@ import { listSites } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
-export default function ArchitecturePage() {
+export default async function ArchitecturePage() {
   const providers = getAvailableProviders();
-  const sites = listSites();
+  const sites = await listSites();
 
   return (
     <div className="min-h-screen bg-slate-50">

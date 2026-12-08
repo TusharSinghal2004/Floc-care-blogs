@@ -15,7 +15,7 @@ export async function GET(
   context: { params: Promise<{ siteId: string }> }
 ) {
   const { siteId } = await context.params;
-  const site = getSiteById(siteId);
+  const site = await getSiteById(siteId);
   if (!site) {
     return NextResponse.json({ error: "Site not found" }, { status: 404 });
   }
@@ -37,7 +37,7 @@ export async function PATCH(
       );
     }
 
-    const updated = updateSiteBrand(siteId, parsed.data);
+    const updated = await updateSiteBrand(siteId, parsed.data);
     if (!updated) {
       return NextResponse.json({ error: "Site not found" }, { status: 404 });
     }
@@ -67,7 +67,7 @@ export async function POST(
       );
     }
 
-    const post = addTopicToSite(siteId, parsed.data.topic);
+    const post = await addTopicToSite(siteId, parsed.data.topic);
     return NextResponse.json({ post }, { status: 201 });
   } catch (err) {
     return NextResponse.json(
@@ -82,7 +82,7 @@ export async function DELETE(
   context: { params: Promise<{ siteId: string }> }
 ) {
   const { siteId } = await context.params;
-  const deleted = deleteSite(siteId);
+  const deleted = await deleteSite(siteId);
   if (!deleted) {
     return NextResponse.json({ error: "Site not found" }, { status: 404 });
   }

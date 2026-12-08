@@ -4,8 +4,8 @@ import { StepBrandClient } from "@/components/StepBrandClient";
 
 export const dynamic = "force-dynamic";
 
-export default function HomePage() {
-  const sites = listSites();
+export default async function HomePage() {
+  const sites = await listSites();
 
   return (
     <div className="min-h-screen bg-slate-50">

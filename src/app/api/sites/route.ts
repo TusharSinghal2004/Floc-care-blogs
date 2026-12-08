@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    const sites = listSites();
+    const sites = await listSites();
     return NextResponse.json({ sites });
   } catch (err) {
     return NextResponse.json(
@@ -30,7 +30,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const site = createSiteWithTopics(parsed.data);
+    const site = await createSiteWithTopics(parsed.data);
     return NextResponse.json({ site }, { status: 201 });
   } catch (err) {
     return NextResponse.json(

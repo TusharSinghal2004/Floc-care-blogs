@@ -22,7 +22,7 @@ export async function PATCH(
       );
     }
 
-    const updated = updatePostContent(postId, parsed.data);
+    const updated = await updatePostContent(postId, parsed.data);
     if (!updated) {
       return NextResponse.json({ error: "Post not found" }, { status: 404 });
     }
@@ -41,11 +41,11 @@ export async function POST(
 ) {
   try {
     const { postId } = await context.params;
-    const post = getPostById(postId);
+    const post = await getPostById(postId);
     if (!post) {
       return NextResponse.json({ error: "Post not found" }, { status: 404 });
     }
-    const site = getSiteById(post.siteId);
+    const site = await getSiteById(post.siteId);
     if (!site) {
       return NextResponse.json({ error: "Parent site not found" }, { status: 404 });
     }
@@ -63,7 +63,7 @@ export async function POST(
       // Optional body
     }
 
-    updatePostContent(post.id, { status: "generating", errorMessage: null });
+    await updatePostContent(post.id, { status: "generating", errorMessage: null });
 
     const generated = await generateBlogArticle({
       site,
@@ -71,7 +71,7 @@ export async function POST(
       customInstructions,
     });
 
-    const saved = updatePostContent(post.id, {
+    const saved = await updatePostContent(post.id, {
       title: generated.title,
       metaDescription: generated.metaDescription,
       contentMarkdown: generated.contentMarkdown,
@@ -86,7 +86,7 @@ export async function POST(
   } catch (err) {
     const { postId } = await context.params;
     const message = err instanceof Error ? err.message : "Regeneration failed";
-    updatePostContent(postId, { status: "failed", errorMessage: message });
+    await updatePostContent(postId, { status: "failed", errorMessage: message });
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

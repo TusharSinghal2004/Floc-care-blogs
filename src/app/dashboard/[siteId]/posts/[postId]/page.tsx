@@ -11,11 +11,11 @@ export default async function PostEditorPage({
   params: Promise<{ siteId: string; postId: string }>;
 }) {
   const { siteId, postId } = await params;
-  const site = getSiteById(siteId);
-  const post = getPostById(postId);
+  const site = await getSiteById(siteId);
+  const post = await getPostById(postId);
   if (!site || !post || post.siteId !== site.id) notFound();
 
-  const sites = listSites();
+  const sites = await listSites();
 
   return (
     <div className="min-h-screen bg-slate-50">

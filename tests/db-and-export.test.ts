@@ -19,7 +19,7 @@ describe("SQLite store & Static ZIP exporter", () => {
 
   it("creates a 10-page brand portal, updates posts, enforces 10-topic cap, and exports ZIP", async () => {
     const topics = Array.from({ length: 10 }, (_, i) => `Topic Number ${i + 1}`);
-    const site = createSiteWithTopics({
+    const site = await createSiteWithTopics({
       companyName: "FlocCare",
       tagline: "Connected healthcare",
       logoUrl: "/sample-logos/floccare.svg",
@@ -35,12 +35,14 @@ describe("SQLite store & Static ZIP exporter", () => {
     expect(site.posts).toHaveLength(10);
 
     // Enforces 10-topic cap
-    expect(() => addTopicToSite(site.id, "Topic 11")).toThrow(/up to 10/i);
+    await expect(addTopicToSite(site.id, "Topic 11")).rejects.toThrow(
+      /up to 10/i
+    );
 
     // Update post content & verify word count
     const firstPost = site.posts[0];
     const body = Array.from({ length: 1020 }, (_, i) => `word${i}`).join(" ");
-    const updatedPost = updatePostContent(firstPost.id, {
+    const updatedPost = await updatePostContent(firstPost.id, {
       title: "Custom Title 1",
       metaDescription: "Meta 1",
       contentMarkdown: `## Overview\n\n${body}`,
@@ -51,11 +53,11 @@ describe("SQLite store & Static ZIP exporter", () => {
     expect(updatedPost?.wordCount).toBeGreaterThanOrEqual(1000);
 
     // Resolve by siteSlug + postSlug
-    const resolved = getPostBySlugs("floccare", firstPost.slug);
+    const resolved = await getPostBySlugs("floccare", firstPost.slug);
     expect(resolved?.post.title).toBe("Custom Title 1");
 
     // Update brand color
-    const rebranded = updateSiteBrand(site.id, { brandColor: "#059669" });
+    const rebranded = await updateSiteBrand(site.id, { brandColor: "#059669" });
     expect(rebranded?.brandColor).toBe("#059669");
 
     // Static ZIP export contains index.html + all 10 html pages + styles.css + sitemap.xml
@@ -69,8 +71,8 @@ describe("SQLite store & Static ZIP exporter", () => {
       expect(files).toContain(`${post.slug}.html`);
     }
 
-    expect(listSites()).toHaveLength(1);
-    expect(deleteSite(site.id)).toBe(true);
-    expect(listSites()).toHaveLength(0);
+    expect(await listSites()).toHaveLength(1);
+    expect(await deleteSite(site.id)).toBe(true);
+    expect(await listSites()).toHaveLength(0);
   });
 });

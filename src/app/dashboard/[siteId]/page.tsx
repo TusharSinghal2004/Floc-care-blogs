@@ -14,9 +14,9 @@ export default async function DashboardPage({
 }) {
   const { siteId } = await params;
   const { autostart } = await searchParams;
-  const site = getSiteById(siteId);
+  const site = await getSiteById(siteId);
   if (!site) notFound();
-  const sites = listSites();
+  const sites = await listSites();
 
   return (
     <div className="min-h-screen bg-slate-50">

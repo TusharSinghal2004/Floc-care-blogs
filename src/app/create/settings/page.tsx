@@ -5,8 +5,8 @@ import { StepSettingsClient } from "@/components/StepSettingsClient";
 
 export const dynamic = "force-dynamic";
 
-export default function CreateSettingsPage() {
-  const sites = listSites();
+export default async function CreateSettingsPage() {
+  const sites = await listSites();
   const providers = getAvailableProviders();
 
   return (

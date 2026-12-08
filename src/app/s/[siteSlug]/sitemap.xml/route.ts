@@ -7,7 +7,7 @@ export async function GET(
   context: { params: Promise<{ siteSlug: string }> }
 ) {
   const { siteSlug } = await context.params;
-  const site = getSiteBySlug(siteSlug);
+  const site = await getSiteBySlug(siteSlug);
   if (!site) {
     return new Response("Not found", { status: 404 });
   }

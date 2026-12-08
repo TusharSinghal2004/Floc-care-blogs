@@ -14,7 +14,7 @@ export async function generateMetadata({
   params: Promise<{ siteSlug: string }>;
 }): Promise<Metadata> {
   const { siteSlug } = await params;
-  const site = getSiteBySlug(siteSlug);
+  const site = await getSiteBySlug(siteSlug);
   if (!site) return { title: "Portal Not Found" };
 
   return {
@@ -40,7 +40,7 @@ export default async function HostedSiteHubPage({
   params: Promise<{ siteSlug: string }>;
 }) {
   const { siteSlug } = await params;
-  const site = getSiteBySlug(siteSlug);
+  const site = await getSiteBySlug(siteSlug);
   if (!site) notFound();
 
   const palette = deriveBrandPalette(site.brandColor);
