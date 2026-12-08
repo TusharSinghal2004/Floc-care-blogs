@@ -45,12 +45,24 @@ export function StepSettingsClient({
 
   const applyUseCase = (id: UseCaseId) => {
     const preset = USE_CASE_PRESETS[id];
+    const isAudienceDefault =
+      !draft.targetAudience.trim() ||
+      Object.values(USE_CASE_PRESETS).some(
+        (p) => p.defaultAudience === draft.targetAudience
+      );
+    const isCtaDefault =
+      !draft.ctaLabel.trim() ||
+      Object.values(USE_CASE_PRESETS).some(
+        (p) => p.defaultCtaLabel === draft.ctaLabel
+      );
     updateDraft({
       useCase: id,
       tone: preset.defaultTone,
       layoutVariant: preset.defaultLayout,
-      targetAudience: draft.targetAudience || preset.defaultAudience,
-      ctaLabel: draft.ctaLabel || preset.defaultCtaLabel,
+      targetAudience: isAudienceDefault
+        ? preset.defaultAudience
+        : draft.targetAudience,
+      ctaLabel: isCtaDefault ? preset.defaultCtaLabel : draft.ctaLabel,
     });
   };
 
@@ -66,11 +78,11 @@ export function StepSettingsClient({
   };
 
   if (!hydrated) {
-    return <div className="w-full px-6 py-10 sm:px-10 lg:px-14" />;
+    return <div className="w-full px-4 py-8 sm:px-10 sm:py-10 lg:px-14" />;
   }
 
   return (
-    <div className="w-full px-6 py-8 sm:px-10 lg:px-14">
+    <div className="w-full px-4 py-5 sm:px-10 sm:py-8 lg:px-14">
       <WizardStepNav currentStep={2} />
 
       <div className="mb-6">
@@ -85,9 +97,9 @@ export function StepSettingsClient({
 
       <form
         onSubmit={handleNext}
-        className="space-y-6 rounded-xl border border-slate-200 bg-white p-6 sm:p-8"
+        className="space-y-5 rounded-xl border border-slate-200 bg-white p-4 sm:space-y-6 sm:p-8"
       >
-        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
           <div className="md:col-span-2 lg:col-span-3">
             <label className="mb-1.5 block text-sm font-medium text-slate-700">
               Use Case
@@ -95,7 +107,7 @@ export function StepSettingsClient({
             <select
               value={draft.useCase}
               onChange={(e) => applyUseCase(e.target.value as UseCaseId)}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-slate-900"
+              className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 outline-none focus:border-slate-900 sm:text-sm"
             >
               {Object.values(USE_CASE_PRESETS).map((preset) => (
                 <option key={preset.id} value={preset.id}>
@@ -114,7 +126,7 @@ export function StepSettingsClient({
               onChange={(e) =>
                 updateDraft({ layoutVariant: e.target.value as LayoutVariant })
               }
-              className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-slate-900"
+              className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 outline-none focus:border-slate-900 sm:text-sm"
             >
               <option value="modern">Modern Sans</option>
               <option value="editorial">Editorial Serif</option>
@@ -131,7 +143,7 @@ export function StepSettingsClient({
               onChange={(e) =>
                 updateDraft({ tone: e.target.value as WritingTone })
               }
-              className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-slate-900"
+              className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 outline-none focus:border-slate-900 sm:text-sm"
             >
               <option value="authoritative">Authoritative</option>
               <option value="empathetic">Empathetic</option>
@@ -150,7 +162,7 @@ export function StepSettingsClient({
               onChange={(e) =>
                 updateDraft({ provider: e.target.value as LlmProviderId })
               }
-              className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-slate-900"
+              className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 outline-none focus:border-slate-900 sm:text-sm"
             >
               {providers.map((p) => (
                 <option
@@ -176,7 +188,7 @@ export function StepSettingsClient({
               value={draft.targetAudience}
               onChange={(e) => updateDraft({ targetAudience: e.target.value })}
               placeholder="e.g., Product leaders"
-              className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-slate-900"
+              className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-base text-slate-900 outline-none focus:border-slate-900 sm:text-sm"
             />
           </div>
 
@@ -189,7 +201,7 @@ export function StepSettingsClient({
               value={draft.ctaLabel}
               onChange={(e) => updateDraft({ ctaLabel: e.target.value })}
               placeholder="e.g., Visit Website"
-              className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-slate-900"
+              className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-base text-slate-900 outline-none focus:border-slate-900 sm:text-sm"
             />
           </div>
 
@@ -202,15 +214,15 @@ export function StepSettingsClient({
               value={draft.ctaUrl}
               onChange={(e) => updateDraft({ ctaUrl: e.target.value })}
               placeholder="https://..."
-              className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-slate-900"
+              className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-base text-slate-900 outline-none focus:border-slate-900 sm:text-sm"
             />
           </div>
         </div>
 
-        <div className="flex items-center justify-between border-t border-slate-100 pt-5">
+        <div className="flex flex-col-reverse gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:items-center sm:justify-between">
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 sm:w-auto"
           >
             <ArrowLeft className="h-4 w-4" />
             Back
@@ -218,7 +230,7 @@ export function StepSettingsClient({
 
           <button
             type="submit"
-            className="inline-flex items-center gap-2 rounded-lg px-6 py-2.5 text-sm font-medium transition hover:opacity-95"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-lg px-6 py-2.5 text-sm font-medium transition hover:opacity-95 sm:w-auto"
             style={{
               backgroundColor: palette.hex,
               color: palette.contrastText,

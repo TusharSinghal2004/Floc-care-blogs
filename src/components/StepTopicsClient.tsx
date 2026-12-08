@@ -143,13 +143,13 @@ export function StepTopicsClient() {
   };
 
   if (!hydrated) {
-    return <div className="w-full px-6 py-10 sm:px-10 lg:px-14" />;
+    return <div className="w-full px-4 py-8 sm:px-10 sm:py-10 lg:px-14" />;
   }
 
   const filledCount = draft.topics.map((t) => t.trim()).filter(Boolean).length;
 
   return (
-    <div className="w-full px-6 py-8 sm:px-10 lg:px-14">
+    <div className="w-full px-4 py-5 sm:px-10 sm:py-8 lg:px-14">
       <WizardStepNav currentStep={3} />
 
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
@@ -163,12 +163,12 @@ export function StepTopicsClient() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
           <button
             type="button"
             onClick={handleSuggestTopics}
             disabled={suggestingTopics}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 sm:py-1.5"
           >
             {suggestingTopics && <Loader2 className="h-3 w-3 animate-spin" />}
             Suggest with AI
@@ -178,21 +178,21 @@ export function StepTopicsClient() {
             onClick={() =>
               updateTopics([...USE_CASE_PRESETS[draft.useCase].sampleTopics])
             }
-            className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 sm:py-1.5"
           >
             Load 10 Samples
           </button>
           <button
             type="button"
             onClick={() => setShowBulkModal((v) => !v)}
-            className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 sm:py-1.5"
           >
             Bulk Paste
           </button>
           <button
             type="button"
             onClick={() => updateTopics(["", "", "", "", ""])}
-            className="rounded-lg px-3 py-1.5 text-xs font-medium text-slate-500 hover:bg-slate-100"
+            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-500 hover:bg-slate-100 sm:border-transparent sm:bg-transparent sm:py-1.5"
           >
             Clear
           </button>
@@ -201,7 +201,7 @@ export function StepTopicsClient() {
 
       <form
         onSubmit={handleCreate}
-        className="space-y-5 rounded-xl border border-slate-200 bg-white p-6 sm:p-8"
+        className="space-y-5 rounded-xl border border-slate-200 bg-white p-4 sm:p-8"
       >
         {errorMsg && (
           <div className="flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-800">
@@ -217,7 +217,7 @@ export function StepTopicsClient() {
               value={bulkText}
               onChange={(e) => setBulkText(e.target.value)}
               placeholder="Paste up to 10 topics, one per line..."
-              className="w-full rounded-lg border border-slate-300 bg-white p-3 text-sm text-slate-900 outline-none focus:border-slate-900"
+              className="w-full rounded-lg border border-slate-300 bg-white p-3 text-base text-slate-900 outline-none focus:border-slate-900 sm:text-sm"
             />
             <div className="mt-2.5 flex justify-end gap-2">
               <button
@@ -240,8 +240,8 @@ export function StepTopicsClient() {
 
         <div className="space-y-3">
           {draft.topics.map((topic, idx) => (
-            <div key={idx} className="flex items-center gap-3">
-              <span className="w-7 shrink-0 text-right font-mono text-xs text-slate-400">
+            <div key={idx} className="flex items-center gap-2 sm:gap-3">
+              <span className="w-5 shrink-0 text-right font-mono text-xs text-slate-400 sm:w-7">
                 {idx + 1}.
               </span>
               <input
@@ -253,7 +253,7 @@ export function StepTopicsClient() {
                   )
                 }
                 placeholder={`Enter blog topic ${idx + 1}`}
-                className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-slate-900"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-base text-slate-900 outline-none focus:border-slate-900 sm:px-3.5 sm:text-sm"
               />
               {draft.topics.length > 1 && (
                 <button
@@ -282,10 +282,10 @@ export function StepTopicsClient() {
           </button>
         )}
 
-        <div className="flex items-center justify-between border-t border-slate-100 pt-5">
+        <div className="flex flex-col-reverse gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:items-center sm:justify-between">
           <Link
             href="/create/settings"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 sm:w-auto"
           >
             <ArrowLeft className="h-4 w-4" />
             Back
@@ -294,7 +294,7 @@ export function StepTopicsClient() {
           <button
             type="submit"
             disabled={submitting}
-            className="inline-flex items-center gap-2 rounded-lg px-6 py-2.5 text-sm font-semibold transition hover:opacity-95 disabled:opacity-60"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-lg px-6 py-2.5 text-sm font-semibold transition hover:opacity-95 disabled:opacity-60 sm:w-auto"
             style={{
               backgroundColor: palette.hex,
               color: palette.contrastText,

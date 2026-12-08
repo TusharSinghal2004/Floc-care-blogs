@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { Copy, Check } from "lucide-react";
+import { copyTextSafely } from "@/lib/clipboard";
 
 interface PostActionsBarProps {
   siteId: string;
@@ -12,10 +13,12 @@ interface PostActionsBarProps {
 export function PostActionsBar({ siteId, postId }: PostActionsBarProps) {
   const [copied, setCopied] = useState(false);
 
-  const handleCopy = () => {
-    navigator.clipboard.writeText(window.location.href);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1800);
+  const handleCopy = async () => {
+    const ok = await copyTextSafely(window.location.href);
+    if (ok) {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    }
   };
 
   return (

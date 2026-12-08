@@ -95,12 +95,26 @@ export function StepBrandClient() {
   const handleNext = (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
-    if (!draft.companyName.trim()) {
-      setErrorMsg("Company Name is required.");
+    if (draft.companyName.trim().length < 2) {
+      setErrorMsg("Company Name must be at least 2 characters.");
       return;
     }
     if (!validHex) {
       setErrorMsg("Enter a valid hex color (e.g. #5746E3).");
+      return;
+    }
+    const trimmedLogo = draft.logoUrl.trim();
+    if (
+      draft.logoMode === "url" &&
+      trimmedLogo &&
+      !(
+        trimmedLogo.startsWith("https://") ||
+        trimmedLogo.startsWith("http://") ||
+        trimmedLogo.startsWith("/") ||
+        trimmedLogo.startsWith("data:image/")
+      )
+    ) {
+      setErrorMsg("Logo URL must start with https://, http://, or /.");
       return;
     }
     const effectiveLogo =
@@ -116,11 +130,11 @@ export function StepBrandClient() {
   };
 
   if (!hydrated) {
-    return <div className="w-full px-6 py-10 sm:px-10 lg:px-14" />;
+    return <div className="w-full px-4 py-8 sm:px-10 sm:py-10 lg:px-14" />;
   }
 
   return (
-    <div className="w-full px-6 py-8 sm:px-10 lg:px-14">
+    <div className="w-full px-4 py-5 sm:px-10 sm:py-8 lg:px-14">
       <WizardStepNav currentStep={1} />
 
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
@@ -157,7 +171,7 @@ export function StepBrandClient() {
 
       <form
         onSubmit={handleNext}
-        className="space-y-6 rounded-xl border border-slate-200 bg-white p-6 sm:p-8"
+        className="space-y-5 rounded-xl border border-slate-200 bg-white p-4 sm:space-y-6 sm:p-8"
       >
         {errorMsg && (
           <div className="flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-800">
@@ -177,7 +191,7 @@ export function StepBrandClient() {
               value={draft.companyName}
               onChange={(e) => updateDraft({ companyName: e.target.value })}
               placeholder="Enter company name"
-              className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-slate-900"
+              className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-base text-slate-900 outline-none focus:border-slate-900 sm:text-sm"
             />
           </div>
 
@@ -190,7 +204,7 @@ export function StepBrandClient() {
               value={draft.tagline}
               onChange={(e) => updateDraft({ tagline: e.target.value })}
               placeholder="Short description of your company"
-              className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-slate-900"
+              className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-base text-slate-900 outline-none focus:border-slate-900 sm:text-sm"
             />
           </div>
 
@@ -251,7 +265,7 @@ export function StepBrandClient() {
                 value={draft.logoUrl}
                 onChange={(e) => updateDraft({ logoUrl: e.target.value })}
                 placeholder="https://example.com/logo.png"
-                className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-slate-900"
+                className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-base text-slate-900 outline-none focus:border-slate-900 sm:text-sm"
               />
             )}
 
@@ -289,7 +303,7 @@ export function StepBrandClient() {
                 value={draft.brandColor}
                 onChange={(e) => updateDraft({ brandColor: e.target.value })}
                 placeholder="#5746E3"
-                className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 font-mono text-sm uppercase text-slate-900 outline-none focus:border-slate-900"
+                className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 font-mono text-base uppercase text-slate-900 outline-none focus:border-slate-900 sm:text-sm"
               />
             </div>
           </div>
@@ -298,7 +312,7 @@ export function StepBrandClient() {
         <div className="flex justify-end border-t border-slate-100 pt-5">
           <button
             type="submit"
-            className="inline-flex items-center gap-2 rounded-lg px-6 py-2.5 text-sm font-medium transition hover:opacity-95"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-lg px-6 py-2.5 text-sm font-medium transition hover:opacity-95 sm:w-auto"
             style={{
               backgroundColor: palette.hex,
               color: palette.contrastText,

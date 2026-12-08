@@ -166,13 +166,13 @@ export function PostEditorClient({
   };
 
   return (
-    <div className="w-full px-6 py-8 sm:px-10 lg:px-14">
+    <div className="w-full px-4 py-5 sm:px-10 sm:py-8 lg:px-14">
       <PortalSubNav site={site} active="editor" />
 
       <div className="grid gap-6 lg:grid-cols-12">
         <form
           onSubmit={handleSave}
-          className="space-y-4 rounded-xl border border-slate-200 bg-white p-6 lg:col-span-8"
+          className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 sm:p-6 lg:col-span-8"
         >
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4">
             <div>
@@ -222,7 +222,7 @@ export function PostEditorClient({
               required
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-900 outline-none focus:border-slate-900"
+              className="w-full rounded-lg border border-slate-300 px-3.5 py-2 text-base text-slate-900 outline-none focus:border-slate-900 sm:text-sm"
             />
           </div>
 
@@ -234,7 +234,7 @@ export function PostEditorClient({
               type="text"
               value={metaDescription}
               onChange={(e) => setMetaDescription(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-900 outline-none focus:border-slate-900"
+              className="w-full rounded-lg border border-slate-300 px-3.5 py-2 text-base text-slate-900 outline-none focus:border-slate-900 sm:text-sm"
             />
           </div>
 
@@ -243,25 +243,25 @@ export function PostEditorClient({
               Markdown Body
             </label>
             <textarea
-              rows={20}
+              rows={16}
               required
               value={contentMarkdown}
               onChange={(e) => setContentMarkdown(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 p-3.5 font-mono text-xs leading-relaxed text-slate-900 outline-none focus:border-slate-900"
+              className="w-full rounded-lg border border-slate-300 p-3.5 font-mono text-sm leading-relaxed text-slate-900 outline-none focus:border-slate-900 sm:text-xs"
             />
           </div>
 
-          <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
+          <div className="flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 sm:flex-row sm:justify-end">
             <Link
               href={`/dashboard/${site.id}`}
-              className="rounded-lg border border-slate-200 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              className="inline-flex w-full items-center justify-center rounded-lg border border-slate-200 px-4 py-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50 sm:w-auto sm:py-2"
             >
               Back to Pages
             </Link>
             <button
               type="submit"
               disabled={saving || regenerating}
-              className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+              className="w-full rounded-lg bg-slate-900 px-4 py-2.5 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-50 sm:w-auto sm:py-2"
             >
               {saving ? "Saving..." : "Save Changes"}
             </button>

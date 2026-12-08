@@ -133,24 +133,34 @@ export function BrandSettingsClient({
     setErrorMsg(null);
     setSavedBanner(false);
 
+    if (companyName.trim().length < 2) {
+      setErrorMsg("Company Name must be at least 2 characters.");
+      return;
+    }
     if (!validHex) {
       setErrorMsg("Please enter a valid hex color (e.g. #5746E3).");
+      return;
+    }
+    const trimmedCtaUrl = ctaUrl.trim();
+    if (trimmedCtaUrl && !/^https?:\/\//i.test(trimmedCtaUrl)) {
+      setErrorMsg("CTA Button URL must start with http:// or https://");
       return;
     }
 
     setSaving(true);
     try {
+      const effectiveLogoUrl = logoUrl.trim() || site.logoUrl;
       const updatedLocal: SiteWithPosts = {
         ...site,
         companyName: companyName.trim() || site.companyName,
         tagline: tagline.trim(),
-        logoUrl: logoUrl.trim() || site.logoUrl,
+        logoUrl: effectiveLogoUrl,
         brandColor: palette.hex,
         layoutVariant,
         tone,
         targetAudience: targetAudience.trim(),
         ctaLabel: ctaLabel.trim(),
-        ctaUrl: ctaUrl.trim(),
+        ctaUrl: trimmedCtaUrl,
         updatedAt: new Date().toISOString(),
       };
 
@@ -158,15 +168,15 @@ export function BrandSettingsClient({
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          companyName,
-          tagline,
-          logoUrl,
+          companyName: updatedLocal.companyName,
+          tagline: updatedLocal.tagline,
+          logoUrl: effectiveLogoUrl,
           brandColor: palette.hex,
           layoutVariant,
           tone,
-          targetAudience,
-          ctaLabel,
-          ctaUrl,
+          targetAudience: updatedLocal.targetAudience,
+          ctaLabel: updatedLocal.ctaLabel,
+          ctaUrl: trimmedCtaUrl,
         }),
       });
 
@@ -194,12 +204,12 @@ export function BrandSettingsClient({
   };
 
   return (
-    <div className="w-full px-6 py-8 sm:px-10 lg:px-14">
+    <div className="w-full px-4 py-5 sm:px-10 sm:py-8 lg:px-14">
       <PortalSubNav site={site} active="brand" />
 
       <form
         onSubmit={handleSave}
-        className="w-full space-y-6 rounded-xl border border-slate-200 bg-white p-6 sm:p-8"
+        className="w-full space-y-5 rounded-xl border border-slate-200 bg-white p-4 sm:space-y-6 sm:p-8"
       >
         <div>
           <h2 className="text-base font-semibold text-slate-900">
@@ -419,7 +429,7 @@ export function BrandSettingsClient({
           <button
             type="submit"
             disabled={saving}
-            className="rounded-lg px-5 py-2.5 text-sm font-medium transition hover:opacity-90 disabled:opacity-50"
+            className="w-full rounded-lg px-5 py-2.5 text-sm font-medium transition hover:opacity-90 disabled:opacity-50 sm:w-auto"
             style={{
               backgroundColor: palette.hex,
               color: palette.contrastText,

@@ -72,7 +72,15 @@ export const updateSiteSchema = z.object({
     .optional(),
   targetAudience: z.string().trim().max(200).optional(),
   ctaLabel: z.string().trim().max(60).optional(),
-  ctaUrl: z.string().trim().max(300).optional(),
+  ctaUrl: z
+    .string()
+    .trim()
+    .max(300)
+    .optional()
+    .refine(
+      (val) => !val || /^https?:\/\//i.test(val),
+      "CTA URL must start with http:// or https://"
+    ),
 });
 
 export const updatePostSchema = z.object({

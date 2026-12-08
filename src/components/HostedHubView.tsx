@@ -26,23 +26,23 @@ export function HostedHubView({ site }: { site: SiteWithPosts }) {
         className="text-white"
         style={{ background: palette.gradientBg }}
       >
-        <div className="w-full px-6 py-14 sm:px-10 sm:py-16 lg:px-14">
+        <div className="w-full px-4 py-10 sm:px-10 sm:py-16 lg:px-14">
           <h1
-            className={`max-w-3xl text-3xl font-bold tracking-tight sm:text-4xl ${
+            className={`max-w-3xl text-2xl font-bold tracking-tight sm:text-4xl ${
               site.layoutVariant === "editorial" ? "font-serif" : ""
             }`}
           >
             {site.companyName} Blog
           </h1>
           {site.tagline && (
-            <p className="mt-3 max-w-3xl text-base text-white/90">
+            <p className="mt-2.5 max-w-3xl text-sm text-white/90 sm:mt-3 sm:text-base">
               {site.tagline}
             </p>
           )}
         </div>
       </section>
 
-      <main className="w-full px-6 py-10 sm:px-10 lg:px-14">
+      <main className="w-full px-4 py-7 sm:px-10 sm:py-10 lg:px-14">
         <HubFilterClient
           siteSlug={site.slug}
           brandColor={site.brandColor}

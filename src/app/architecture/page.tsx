@@ -13,7 +13,7 @@ export default async function ArchitecturePage() {
     <div className="min-h-screen bg-slate-50">
       <StudioHeader active="architecture" sitesCount={sites.length} />
 
-      <main className="w-full px-6 py-8 sm:px-10 lg:px-14">
+      <main className="w-full px-4 py-6 sm:px-10 sm:py-8 lg:px-14">
         <div className="mb-8 border-b border-slate-200 pb-5">
           <h1 className="text-xl font-semibold tracking-tight text-slate-900 sm:text-2xl">
             System Architecture &amp; Models

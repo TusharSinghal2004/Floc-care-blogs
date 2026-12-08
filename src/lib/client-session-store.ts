@@ -130,13 +130,18 @@ export async function downloadSiteZip(
       body: JSON.stringify({ site: sessionSite }),
     });
   }
-  if (!res.ok) return;
+  if (!res.ok) {
+    throw new Error(`Export failed (${res.status})`);
+  }
 
   const blob = await res.blob();
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
   a.download = `${slug}-blog-portal.zip`;
+  a.style.display = "none";
+  document.body.appendChild(a);
   a.click();
-  URL.revokeObjectURL(url);
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

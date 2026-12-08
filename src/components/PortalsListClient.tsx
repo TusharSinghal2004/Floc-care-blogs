@@ -52,8 +52,8 @@ export function PortalsListClient({
   };
 
   return (
-    <div className="w-full px-6 py-8 sm:px-10 lg:px-14">
-      <div className="mb-8 flex flex-col justify-between gap-4 border-b border-slate-200 pb-5 sm:flex-row sm:items-center">
+    <div className="w-full px-4 py-6 sm:px-10 sm:py-8 lg:px-14">
+      <div className="mb-6 flex flex-col justify-between gap-4 border-b border-slate-200 pb-5 sm:mb-8 sm:flex-row sm:items-center">
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-slate-900 sm:text-2xl">
             Hosted Portals ({sites.length})
@@ -66,7 +66,7 @@ export function PortalsListClient({
 
         <Link
           href="/"
-          className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-sm font-medium text-white hover:bg-slate-800"
+          className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2.5 text-sm font-medium text-white hover:bg-slate-800 sm:w-auto sm:py-2"
         >
           <Plus className="h-4 w-4" />
           New Portal
@@ -144,10 +144,10 @@ export function PortalsListClient({
                   </p>
                 </div>
 
-                <div className="mt-5 flex items-center gap-2 border-t border-slate-100 pt-4">
+                <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4">
                   <Link
                     href={`/s/${site.slug}`}
-                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium transition hover:opacity-90"
+                    className="inline-flex min-w-[110px] flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium transition hover:opacity-90"
                     style={{
                       backgroundColor: sitePaletteColor(palette.hex),
                       color: palette.contrastText,

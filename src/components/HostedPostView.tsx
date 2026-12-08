@@ -68,8 +68,8 @@ export function HostedPostView({ site, post, allPosts }: HostedPostViewProps) {
         style={{ background: palette.gradientBg }}
       />
 
-      <div className="w-full px-6 py-8 sm:px-10 lg:px-14 lg:py-10">
-        <div className="no-print mb-6 flex flex-wrap items-center justify-between gap-3">
+      <div className="w-full px-4 py-5 sm:px-10 sm:py-8 lg:px-14 lg:py-10">
+        <div className="no-print mb-5 flex flex-wrap items-center justify-between gap-3 sm:mb-6">
           <Link
             href={`/s/${site.slug}`}
             className="inline-flex items-center gap-1.5 text-sm font-medium transition hover:opacity-80"
@@ -82,10 +82,10 @@ export function HostedPostView({ site, post, allPosts }: HostedPostViewProps) {
           <PostActionsBar siteId={site.id} postId={post.id} />
         </div>
 
-        <div className="grid gap-10 lg:grid-cols-12">
-          <article className="min-w-0 rounded-2xl border border-slate-200 bg-white p-6 sm:p-10 lg:col-span-9">
+        <div className="grid gap-8 lg:grid-cols-12 lg:gap-10">
+          <article className="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 sm:p-10 lg:col-span-9">
             <h1
-              className={`text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl ${
+              className={`text-2xl font-bold tracking-tight text-slate-900 sm:text-4xl ${
                 site.layoutVariant === "editorial"
                   ? "font-serif leading-tight"
                   : ""
@@ -125,8 +125,29 @@ export function HostedPostView({ site, post, allPosts }: HostedPostViewProps) {
               </span>
             </div>
 
+            {toc.length > 0 && (
+              <details className="no-print mt-6 rounded-xl border border-slate-200 bg-slate-50/70 p-4 lg:hidden">
+                <summary className="cursor-pointer text-xs font-semibold uppercase tracking-wider text-slate-600">
+                  Table of Contents ({toc.length})
+                </summary>
+                <nav className="mt-3 space-y-2 border-t border-slate-200 pt-3 text-sm">
+                  {toc.map((item) => (
+                    <a
+                      key={item.id}
+                      href={`#${item.id}`}
+                      className={`block leading-snug text-slate-600 hover:text-slate-900 ${
+                        item.level === 3 ? "pl-3 text-xs" : "font-medium"
+                      }`}
+                    >
+                      {item.text}
+                    </a>
+                  ))}
+                </nav>
+              </details>
+            )}
+
             <div
-              className={`brand-prose mt-8 layout-${site.layoutVariant}`}
+              className={`brand-prose mt-6 sm:mt-8 layout-${site.layoutVariant}`}
               dangerouslySetInnerHTML={{ __html: html }}
             />
 
@@ -182,7 +203,7 @@ export function HostedPostView({ site, post, allPosts }: HostedPostViewProps) {
               {nextPost && (
                 <Link
                   href={`/s/${site.slug}/${nextPost.slug}`}
-                  className="rounded-xl border border-slate-200 p-4 text-right transition hover:bg-slate-50"
+                  className="rounded-xl border border-slate-200 p-4 transition hover:bg-slate-50 sm:text-right"
                 >
                   <span className="text-xs text-slate-500">Next</span>
                   <div className="mt-1 line-clamp-2 text-sm font-semibold text-slate-900">

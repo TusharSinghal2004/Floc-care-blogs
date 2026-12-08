@@ -13,6 +13,7 @@ import {
   Plus,
 } from "lucide-react";
 import { deriveBrandPalette } from "@/lib/color";
+import { copyTextSafely } from "@/lib/clipboard";
 import { slugify } from "@/lib/markdown";
 import {
   getSessionSiteById,
@@ -48,6 +49,7 @@ export function MissionControlClient({
   const [newTopic, setNewTopic] = useState("");
   const [addingTopic, setAddingTopic] = useState(false);
   const [bannerError, setBannerError] = useState<string | null>(null);
+  const [overlayMinimized, setOverlayMinimized] = useState(false);
 
   const startedOnceRef = useRef(false);
   const abortRef = useRef<AbortController | null>(null);
@@ -173,6 +175,7 @@ export function MissionControlClient({
 
       abortRef.current?.abort();
       setBannerError(null);
+      setOverlayMinimized(false);
       setIsGenerating(true);
 
       const controller = new AbortController();
@@ -277,11 +280,13 @@ export function MissionControlClient({
     );
   }
 
-  const handleCopyUrl = (postSlug: string, id: string) => {
+  const handleCopyUrl = async (postSlug: string, id: string) => {
     const fullUrl = `${window.location.origin}/s/${site.slug}/${postSlug}`;
-    navigator.clipboard.writeText(fullUrl);
-    setCopiedId(id);
-    setTimeout(() => setCopiedId(null), 1800);
+    const ok = await copyTextSafely(fullUrl);
+    if (ok) {
+      setCopiedId(id);
+      setTimeout(() => setCopiedId(null), 1800);
+    }
   };
 
   const handleAddTopic = async (e: React.FormEvent) => {
@@ -370,10 +375,10 @@ export function MissionControlClient({
       ? Math.round((completedCount / site.posts.length) * 100)
       : 0;
 
-  if (isGenerating) {
+  if (isGenerating && !overlayMinimized) {
     return (
-      <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-white px-6 py-10 sm:px-10">
-        <div className="w-full max-w-4xl text-center">
+      <div className="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-white px-4 py-8 sm:px-10 sm:py-10">
+        <div className="mx-auto my-auto w-full max-w-4xl text-center">
           <div
             className="mx-auto mb-5 flex h-12 w-12 items-center justify-center rounded-full border-2 border-slate-200"
             style={{ borderTopColor: palette.hex }}
@@ -452,13 +457,23 @@ export function MissionControlClient({
               })}
             </div>
           </div>
+
+          <div className="mt-5">
+            <button
+              type="button"
+              onClick={() => setOverlayMinimized(true)}
+              className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50"
+            >
+              View Dashboard While Generating
+            </button>
+          </div>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="w-full px-6 py-8 sm:px-10 lg:px-14">
+    <div className="w-full px-4 py-5 sm:px-10 sm:py-8 lg:px-14">
       <PortalSubNav site={site} active="pages" />
 
       <div className="rounded-xl border border-slate-200 bg-white p-5">
@@ -472,8 +487,14 @@ export function MissionControlClient({
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
-            {pendingOrFailedCount > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
+            {isGenerating && (
+              <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-3 py-2 text-xs font-medium text-slate-700">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                Generating...
+              </span>
+            )}
+            {!isGenerating && pendingOrFailedCount > 0 && (
               <button
                 type="button"
                 onClick={() => startPipeline(false)}
@@ -487,7 +508,8 @@ export function MissionControlClient({
             <button
               type="button"
               onClick={() => startPipeline(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              disabled={isGenerating}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
             >
               <RefreshCw className="h-3.5 w-3.5" />
               Regenerate All
@@ -508,7 +530,7 @@ export function MissionControlClient({
           {site.posts.map((post) => (
             <div
               key={post.id}
-              className="flex flex-col justify-between gap-3 px-5 py-4 sm:flex-row sm:items-center"
+              className="flex flex-col justify-between gap-3 px-4 py-4 sm:flex-row sm:items-center sm:px-5"
             >
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
@@ -540,17 +562,17 @@ export function MissionControlClient({
                   )}
                 </div>
 
-                <p className="mt-1 truncate pl-6 font-mono text-xs text-slate-400">
+                <p className="mt-1 truncate font-mono text-xs text-slate-400 sm:pl-6">
                   /s/{site.slug}/{post.slug}
                 </p>
                 {post.errorMessage && (
-                  <p className="mt-1 pl-6 text-xs text-rose-600">
+                  <p className="mt-1 text-xs text-rose-600 sm:pl-6">
                     {post.errorMessage}
                   </p>
                 )}
               </div>
 
-              <div className="flex shrink-0 items-center gap-2 pl-6 sm:pl-0">
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
                 <Link
                   href={`/s/${site.slug}/${post.slug}`}
                   target="_blank"
@@ -593,12 +615,12 @@ export function MissionControlClient({
             value={newTopic}
             onChange={(e) => setNewTopic(e.target.value)}
             placeholder={`Add another topic (${site.posts.length}/10)...`}
-            className="min-w-[220px] flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-sm outline-none focus:border-slate-900"
+            className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-base outline-none focus:border-slate-900 sm:min-w-[220px] sm:py-1.5 sm:text-sm"
           />
           <button
             type="submit"
             disabled={addingTopic || !newTopic.trim()}
-            className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-40"
+            className="inline-flex w-full items-center justify-center gap-1 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-40 sm:w-auto sm:py-1.5"
           >
             <Plus className="h-3.5 w-3.5" />
             {addingTopic ? "Adding..." : "Add Topic"}

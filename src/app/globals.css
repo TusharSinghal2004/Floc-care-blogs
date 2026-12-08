@@ -102,6 +102,7 @@
   color: var(--brand, #5746e3);
   text-decoration: underline;
   text-underline-offset: 3px;
+  overflow-wrap: anywhere;
 }
 
 .brand-prose blockquote {
@@ -145,10 +146,33 @@
 }
 
 .brand-prose table {
+  display: block;
   width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
   border-collapse: collapse;
   margin: 1.5rem 0;
   font-size: 0.94rem;
+}
+
+@media (max-width: 640px) {
+  .brand-prose {
+    font-size: 1rem;
+    line-height: 1.75;
+  }
+
+  .brand-prose h2 {
+    font-size: 1.35rem;
+    margin-top: 1.85rem;
+  }
+
+  .brand-prose h3 {
+    font-size: 1.12rem;
+  }
+
+  .brand-prose blockquote {
+    padding: 0.9rem 1rem;
+  }
 }
 
 .brand-prose th,

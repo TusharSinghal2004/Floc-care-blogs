@@ -70,10 +70,9 @@ export async function POST(
     const post = await addTopicToSite(siteId, parsed.data.topic);
     return NextResponse.json({ post }, { status: 201 });
   } catch (err) {
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Failed to add topic" },
-      { status: 400 }
-    );
+    const message = err instanceof Error ? err.message : "Failed to add topic";
+    const status = /not found/i.test(message) ? 404 : 400;
+    return NextResponse.json({ error: message }, { status });
   }
 }
 

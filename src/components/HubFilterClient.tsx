@@ -51,7 +51,7 @@ export function HubFilterClient({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search articles..."
-            className="w-full rounded-lg border border-slate-200 bg-white py-2 pr-3 pl-9 text-sm text-slate-900 outline-none focus:border-slate-400"
+            className="w-full rounded-lg border border-slate-200 bg-white py-2 pr-3 pl-9 text-base text-slate-900 outline-none focus:border-slate-400 sm:text-sm"
           />
         </div>
       </div>

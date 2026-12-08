@@ -14,16 +14,16 @@ export function WizardStepNav({ currentStep }: WizardStepNavProps) {
   return (
     <nav
       aria-label="Creation steps"
-      className="mb-8 flex flex-wrap items-center gap-2 border-b border-slate-200 pb-4"
+      className="mb-6 flex flex-wrap items-center gap-1.5 border-b border-slate-200 pb-4 sm:mb-8 sm:gap-2"
     >
       {STEPS.map((item, idx) => {
         const active = item.step === currentStep;
         const done = item.step < currentStep;
         return (
-          <div key={item.step} className="flex items-center gap-2">
+          <div key={item.step} className="flex items-center gap-1.5 sm:gap-2">
             <Link
               href={item.href}
-              className={`rounded-md px-3 py-1.5 text-xs font-medium transition ${
+              className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition sm:px-3 ${
                 active
                   ? "bg-slate-900 text-white"
                   : done
@@ -34,7 +34,7 @@ export function WizardStepNav({ currentStep }: WizardStepNavProps) {
               {item.label}
             </Link>
             {idx < STEPS.length - 1 && (
-              <span className="text-xs text-slate-300">/</span>
+              <span className="hidden text-xs text-slate-300 sm:inline">/</span>
             )}
           </div>
         );
